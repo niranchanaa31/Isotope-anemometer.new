@@ -1,6 +1,6 @@
 /* ============================================================
  * G0445 – POTION RUNNER
- * Phase 1: Scaffolding, Canvas setup, Game Loop & Start Screen
+ * Phase 2: Player apprentice, movement, jumping & animation
  * ============================================================ */
 
 const canvas = document.getElementById("gameCanvas");
@@ -8,6 +8,8 @@ const ctx = canvas.getContext("2d");
 
 const W = canvas.width;
 const H = canvas.height;
+const GRAVITY = 1380;
+const GROUND_Y = H - 64;
 
 // Game states
 const STATE = {
@@ -22,6 +24,170 @@ const STATE = {
 let gameState = STATE.MENU;
 let lastTime = 0;
 let worldTime = 0;
+
+// Input tracking
+const keys = {};
+let jumpJustPressed = false;
+window.addEventListener("keydown", (e) => {
+  const code = e.code;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
+    e.preventDefault();
+  }
+  if ((code === "Space" || code === "ArrowUp" || code === "KeyW") && !keys[code]) {
+    jumpJustPressed = true;
+  }
+  keys[code] = true;
+});
+window.addEventListener("keyup", (e) => {
+  keys[e.code] = false;
+});
+
+// Player apprentice
+const player = {
+  x: 80,
+  y: GROUND_Y - 46,
+  w: 30,
+  h: 46,
+  vx: 0,
+  vy: 0,
+  speed: 270,
+  jumpForce: 540,
+  facing: 1,
+  onGround: false,
+  walkCycle: 0,
+  invulnTimer: 0,
+  squashX: 1,
+  squashY: 1,
+};
+
+function resetPlayer(spawnX = 80, spawnY = GROUND_Y - 46) {
+  player.x = spawnX;
+  player.y = spawnY;
+  player.vx = 0;
+  player.vy = 0;
+  player.facing = 1;
+  player.onGround = false;
+  player.invulnTimer = 0;
+  player.squashX = 1;
+  player.squashY = 1;
+}
+
+function updatePlayer(dt) {
+  const moveLeft = keys["ArrowLeft"] || keys["KeyA"];
+  const moveRight = keys["ArrowRight"] || keys["KeyD"];
+  let targetVx = 0;
+  if (moveLeft) {
+    targetVx -= player.speed;
+    player.facing = -1;
+  }
+  if (moveRight) {
+    targetVx += player.speed;
+    player.facing = 1;
+  }
+
+  // Smooth horizontal acceleration
+  const accel = player.onGround ? 14 : 9;
+  player.vx += (targetVx - player.vx) * Math.min(1, accel * dt);
+
+  if (jumpJustPressed && player.onGround) {
+    player.vy = -player.jumpForce;
+    player.onGround = false;
+    player.squashX = 0.8;
+    player.squashY = 1.25;
+  }
+  jumpJustPressed = false;
+
+  player.vy += GRAVITY * dt;
+  player.x += player.vx * dt;
+  player.y += player.vy * dt;
+
+  // World horizontal bounds
+  if (player.x < 10) player.x = 10;
+  if (player.x + player.w > W - 10) player.x = W - 10 - player.w;
+
+  // Ground collision
+  if (player.y + player.h >= GROUND_Y) {
+    if (!player.onGround && player.vy > 180) {
+      player.squashX = 1.22;
+      player.squashY = 0.8;
+    }
+    player.y = GROUND_Y - player.h;
+    player.vy = 0;
+    player.onGround = true;
+  } else {
+    player.onGround = false;
+  }
+
+  // Animation & squash recovery
+  if (player.onGround && Math.abs(player.vx) > 25) {
+    player.walkCycle += dt * 11;
+  } else if (player.onGround) {
+    player.walkCycle = 0;
+  }
+  player.squashX += (1 - player.squashX) * Math.min(1, 14 * dt);
+  player.squashY += (1 - player.squashY) * Math.min(1, 14 * dt);
+  if (player.invulnTimer > 0) player.invulnTimer -= dt;
+}
+
+function drawPlayer() {
+  if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) {
+    return;
+  }
+  ctx.save();
+  const cx = player.x + player.w / 2;
+  const by = player.y + player.h;
+  ctx.translate(cx, by);
+  ctx.scale(player.facing * player.squashX, player.squashY);
+
+  // Legs (animated)
+  const swing = player.onGround ? Math.sin(player.walkCycle) * 5 : 4;
+  ctx.fillStyle = "#312e81";
+  ctx.fillRect(-9 + swing * 0.6, -12, 7, 12);
+  ctx.fillRect(2 - swing * 0.6, -12, 7, 12);
+
+  // Flowing cloak
+  ctx.fillStyle = "#6d28d9";
+  ctx.beginPath();
+  ctx.moveTo(-11, -30);
+  ctx.lineTo(-16, -8 + Math.sin(worldTime * 8) * 2);
+  ctx.lineTo(10, -8);
+  ctx.lineTo(9, -30);
+  ctx.closePath();
+  ctx.fill();
+
+  // Potion satchel on back
+  ctx.fillStyle = "#92400e";
+  ctx.fillRect(-15, -24, 9, 11);
+  ctx.fillStyle = "#34d399";
+  ctx.beginPath();
+  ctx.arc(-11, -18, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = "#fde68a";
+  ctx.beginPath();
+  ctx.arc(1, -34, 9.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Eye
+  ctx.fillStyle = "#1e1b4b";
+  ctx.beginPath();
+  ctx.arc(5, -35, 1.9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Apprentice wizard hat
+  ctx.fillStyle = "#4c1d95";
+  ctx.beginPath();
+  ctx.moveTo(-13, -40);
+  ctx.lineTo(14, -40);
+  ctx.lineTo(1, -56);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#fbbf24";
+  ctx.fillRect(-9, -42, 18, 3);
+
+  ctx.restore();
+}
 
 // DOM references
 const ui = {
@@ -115,11 +281,21 @@ function drawMenuBackdrop(t) {
 
 function update(dt) {
   worldTime += dt;
+  if (gameState === STATE.PLAYING) {
+    updatePlayer(dt);
+  }
 }
 
 function render() {
   ctx.clearRect(0, 0, W, H);
   drawMenuBackdrop(worldTime);
+  if (gameState !== STATE.MENU) {
+    ctx.fillStyle = "#2d5a47";
+    ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+    ctx.fillStyle = "#3fa36c";
+    ctx.fillRect(0, GROUND_Y, W, 6);
+    drawPlayer();
+  }
 }
 
 function gameLoop(timestamp) {
