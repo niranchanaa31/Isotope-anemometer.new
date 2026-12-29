@@ -1000,6 +1000,7 @@ function loadLevel(idx, keepScore = false) {
   initFallingRocksForLevel(lvl);
   initSwitchesForLevel(lvl);
   initCastleDoors(lvl);
+  initTrapsForLevel(lvl);
   resetPlayer(lvl.spawn ? lvl.spawn.x : 80, lvl.spawn ? lvl.spawn.y : GROUND_Y - 46);
   updateHud();
 }
@@ -1177,6 +1178,54 @@ function drawKeysAndDoors() {
   }
 }
 
+// Phase 19: Moving magical traps (Level 4)
+let activeTraps = [];
+function initTrapsForLevel(lvl) {
+  if (lvl.theme !== "castle") {
+    activeTraps = [];
+    return;
+  }
+  activeTraps = [
+    { x: 320, y: 390, originX: 320, originY: 390, r: 16, range: 60, speed: 2.8, axis: "x" },
+    { x: 645, y: 330, originX: 645, originY: 330, r: 16, range: 65, speed: 2.4, axis: "y" },
+  ];
+}
+
+function updateTraps() {
+  for (const tr of activeTraps) {
+    if (tr.axis === "x") tr.x = tr.originX + Math.sin(worldTime * tr.speed) * tr.range;
+    else tr.y = tr.originY + Math.sin(worldTime * tr.speed) * tr.range;
+    if (rectsOverlap(player, { x: tr.x - tr.r, y: tr.y - tr.r, w: tr.r * 2, h: tr.r * 2 })) {
+      damagePlayer(1);
+    }
+  }
+}
+
+function drawTraps() {
+  for (const tr of activeTraps) {
+    ctx.save();
+    ctx.translate(tr.x, tr.y);
+    ctx.rotate(worldTime * 7);
+    ctx.fillStyle = "#e879f9";
+    ctx.shadowColor = "#c026d3";
+    ctx.shadowBlur = 12;
+    for (let i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(0, -tr.r);
+      ctx.lineTo(5, 0);
+      ctx.lineTo(-5, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = "#1e1b4b";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawLevelBackdrop(t) {
   const theme = LEVELS[currentLevelIndex]?.theme;
   if (theme === "castle") return drawCastleBackdrop(t);
@@ -1228,6 +1277,7 @@ function update(dt) {
     updateFallingRocks(dt);
     updateSwitches();
     updateKeysAndDoors();
+    updateTraps();
     updateEnemies(dt);
     updateProjectiles(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
@@ -1260,6 +1310,7 @@ function render() {
     drawObstacles();
     drawSwitches();
     drawKeysAndDoors();
+    drawTraps();
     drawFallingRocks();
     drawPortal();
     drawCollectibles();
