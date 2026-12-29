@@ -208,6 +208,9 @@ function updateEnemies(dt) {
       e.vx = -Math.abs(e.vx);
     }
 
+    if (e.kind === "wisp") {
+      e.y = e.baseY + Math.sin(worldTime * 4 + e.x * 0.03) * 18;
+    }
     if (rectsOverlap(player, e)) {
       const fallingOnto = player.vy > 0 && player.y + player.h - player.vy * dt <= e.y + 14;
       if (fallingOnto) {
@@ -228,6 +231,20 @@ function drawEnemies() {
   for (const e of activeEnemies) {
     if (!e.alive) continue;
     ctx.save();
+    if (e.kind === "wisp") {
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = "#0ea5e9";
+      ctx.beginPath();
+      ctx.arc(e.x + e.w / 2, e.y + e.h / 2, e.w / 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e0f2fe";
+      ctx.beginPath();
+      ctx.arc(e.x + e.w / 2 - 4, e.y + e.h / 2 - 3, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
     const wobble = Math.sin(worldTime * 8 + e.x * 0.05) * 2;
     ctx.fillStyle = "#22c55e";
     ctx.beginPath();
@@ -693,7 +710,10 @@ const level2 = {
     { x: 465, y: 285, collected: false, kind: "star" },
     { x: 705, y: 325, collected: false, kind: "herb" },
   ],
-  enemies: [],
+  enemies: [
+    { x: 320, y: 290, w: 28, h: 28, vx: 70, minX: 220, maxX: 520, alive: true, kind: "wisp", baseY: 290 },
+    { x: 640, y: 255, w: 28, h: 28, vx: -85, minX: 540, maxX: 820, alive: true, kind: "wisp", baseY: 255 },
+  ],
   portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
 };
 
