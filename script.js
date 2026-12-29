@@ -1,6 +1,6 @@
 /* ============================================================
  * G0445 – POTION RUNNER
- * Phase 2: Player apprentice, movement, jumping & animation
+ * Phase 3: Level 1 platforms, meadow parallax, collectibles & score
  * ============================================================ */
 
 const canvas = document.getElementById("gameCanvas");
@@ -24,6 +24,45 @@ const STATE = {
 let gameState = STATE.MENU;
 let lastTime = 0;
 let worldTime = 0;
+let score = 0;
+let collectedCount = 0;
+let totalIngredients = 0;
+
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+// Level 1 geometry & collectibles
+const level1 = {
+  name: "Whispering Meadow",
+  platforms: [
+    { x: 0, y: GROUND_Y, w: W, h: 64, type: "ground" },
+    { x: 180, y: 390, w: 135, h: 20, type: "solid" },
+    { x: 370, y: 325, w: 140, h: 20, type: "solid" },
+    { x: 565, y: 265, w: 135, h: 20, type: "solid" },
+    { x: 745, y: 345, w: 135, h: 20, type: "solid" },
+  ],
+  collectibles: [
+    { x: 245, y: 350, collected: false, kind: "herb" },
+    { x: 435, y: 285, collected: false, kind: "herb" },
+    { x: 630, y: 225, collected: false, kind: "star" },
+    { x: 810, y: 305, collected: false, kind: "herb" },
+    { x: 500, y: GROUND_Y - 38, collected: false, kind: "herb" },
+  ],
+};
+
+let activePlatforms = level1.platforms;
+let activeCollectibles = level1.collectibles;
+
+function resetLevel1Data() {
+  score = 0;
+  collectedCount = 0;
+  level1.collectibles.forEach((c) => (c.collected = false));
+  activePlatforms = level1.platforms;
+  activeCollectibles = level1.collectibles;
+  totalIngredients = activeCollectibles.length;
+  updateHud();
+}
 
 // Input tracking
 const keys = {};
@@ -105,17 +144,37 @@ function updatePlayer(dt) {
   if (player.x < 10) player.x = 10;
   if (player.x + player.w > W - 10) player.x = W - 10 - player.w;
 
-  // Ground collision
-  if (player.y + player.h >= GROUND_Y) {
-    if (!player.onGround && player.vy > 180) {
-      player.squashX = 1.22;
-      player.squashY = 0.8;
+  // Platform collisions
+  player.onGround = false;
+  for (const p of activePlatforms) {
+    if (rectsOverlap(player, p)) {
+      const prevBottom = player.y + player.h - player.vy * dt;
+      if (player.vy >= 0 && prevBottom <= p.y + 16) {
+        if (player.vy > 180) {
+          player.squashX = 1.22;
+          player.squashY = 0.8;
+        }
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+      } else if (player.vy < 0 && player.y > p.y) {
+        player.y = p.y + p.h;
+        player.vy = 0;
+      }
     }
-    player.y = GROUND_Y - player.h;
-    player.vy = 0;
-    player.onGround = true;
-  } else {
-    player.onGround = false;
+  }
+
+  // Collectible pickups
+  for (const c of activeCollectibles) {
+    if (c.collected) continue;
+    const bobY = c.y + Math.sin(worldTime * 4 + c.x * 0.02) * 5;
+    const box = { x: c.x - 12, y: bobY - 12, w: 24, h: 24 };
+    if (rectsOverlap(player, box)) {
+      c.collected = true;
+      collectedCount++;
+      score += c.kind === "star" ? 250 : 100;
+      updateHud();
+    }
   }
 
   // Animation & squash recovery
@@ -231,10 +290,63 @@ function showMenu() {
   ui.overlayStart.classList.remove("hidden");
 }
 
+function updateHud() {
+  ui.hudLevel.textContent = `Lv. 1: ${level1.name}`;
+  ui.hudIngredients.textContent = `🧪 ${collectedCount} / ${totalIngredients}`;
+  ui.hudScore.textContent = `✨ ${score}`;
+}
+
+function drawPlatforms() {
+  for (const p of activePlatforms) {
+    if (p.type === "ground") {
+      ctx.fillStyle = "#2b4d38";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(p.x, p.y, p.w, 8);
+    } else {
+      ctx.fillStyle = "#5c3d2e";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(p.x, p.y, p.w, 6);
+      ctx.strokeStyle = "rgba(0,0,0,0.28)";
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+    }
+  }
+}
+
+function drawCollectibles() {
+  for (const c of activeCollectibles) {
+    if (c.collected) continue;
+    const bobY = c.y + Math.sin(worldTime * 4 + c.x * 0.02) * 5;
+    ctx.save();
+    ctx.translate(c.x, bobY);
+    if (c.kind === "star") {
+      ctx.fillStyle = "#fde047";
+      ctx.shadowColor = "#facc15";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "#34d399";
+      ctx.shadowColor = "#10b981";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(0, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#a7f3d0";
+      ctx.fillRect(-2, -12, 4, 6);
+    }
+    ctx.restore();
+  }
+}
+
 // Button bindings
 document.getElementById("btn-play").addEventListener("click", () => {
   hideAllOverlays();
   ui.hud.classList.remove("hidden");
+  resetPlayer();
+  resetLevel1Data();
   gameState = STATE.PLAYING;
 });
 
@@ -290,10 +402,8 @@ function render() {
   ctx.clearRect(0, 0, W, H);
   drawMenuBackdrop(worldTime);
   if (gameState !== STATE.MENU) {
-    ctx.fillStyle = "#2d5a47";
-    ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
-    ctx.fillStyle = "#3fa36c";
-    ctx.fillRect(0, GROUND_Y, W, 6);
+    drawPlatforms();
+    drawCollectibles();
     drawPlayer();
   }
 }
