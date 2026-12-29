@@ -988,6 +988,9 @@ function drawFallingRocks() {
   }
 }
 
+// Phase 15: Per-level score comparison tracker
+let levelScores = [];
+
 function drawLevelBackdrop(t) {
   const theme = LEVELS[currentLevelIndex]?.theme;
   if (theme === "cave") return drawCaveBackdrop(t);
