@@ -862,8 +862,71 @@ function loadLevel(idx, keepScore = false) {
   totalIngredients = activeCollectibles.length;
   particles = [];
   floatingTexts = [];
+  initFallingRocksForLevel(lvl);
   resetPlayer(lvl.spawn ? lvl.spawn.x : 80, lvl.spawn ? lvl.spawn.y : GROUND_Y - 46);
   updateHud();
+}
+
+// Phase 12: Falling rocks / stalactite hazards (Level 3)
+let activeFallingRocks = [];
+function initFallingRocksForLevel(lvl) {
+  if (lvl.theme !== "cave") {
+    activeFallingRocks = [];
+    return;
+  }
+  activeFallingRocks = [
+    { x: 280, y: 0, w: 24, h: 30, vy: 0, delay: 0.6, timer: 0, state: "wait" },
+    { x: 495, y: 0, w: 24, h: 30, vy: 0, delay: 1.5, timer: 0, state: "wait" },
+    { x: 700, y: 0, w: 24, h: 30, vy: 0, delay: 2.3, timer: 0, state: "wait" },
+  ];
+}
+
+function updateFallingRocks(dt) {
+  for (const r of activeFallingRocks) {
+    r.timer += dt;
+    if (r.state === "wait") {
+      if (r.timer >= r.delay) {
+        r.state = "warn";
+        r.timer = 0;
+      }
+    } else if (r.state === "warn") {
+      if (r.timer >= 0.6) {
+        r.state = "fall";
+        r.vy = 180;
+      }
+    } else if (r.state === "fall") {
+      r.vy += 680 * dt;
+      r.y += r.vy * dt;
+      if (rectsOverlap(player, r)) {
+        damagePlayer(1);
+        r.y = 0;
+        r.vy = 0;
+        r.timer = 0;
+        r.state = "wait";
+      } else if (r.y + r.h >= GROUND_Y) {
+        spawnParticles(r.x + r.w / 2, GROUND_Y, "#94a3b8", 8, 120);
+        r.y = 0;
+        r.vy = 0;
+        r.timer = 0;
+        r.state = "wait";
+      }
+    }
+  }
+}
+
+function drawFallingRocks() {
+  for (const r of activeFallingRocks) {
+    const shake = r.state === "warn" ? Math.sin(worldTime * 60) * 3 : 0;
+    ctx.save();
+    ctx.fillStyle = r.state === "warn" ? "#f97316" : "#64748b";
+    ctx.beginPath();
+    ctx.moveTo(r.x + shake, r.y);
+    ctx.lineTo(r.x + r.w + shake, r.y);
+    ctx.lineTo(r.x + r.w / 2 + shake, r.y + r.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 function drawLevelBackdrop(t) {
@@ -913,6 +976,7 @@ function update(dt) {
     updatePlatforms(dt);
     updatePlayer(dt);
     updateObstacles(dt);
+    updateFallingRocks(dt);
     updateEnemies(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
       const deliveryBonus = 500;
@@ -942,6 +1006,7 @@ function render() {
     drawLevelBackdrop(worldTime);
     drawPlatforms();
     drawObstacles();
+    drawFallingRocks();
     drawPortal();
     drawCollectibles();
     drawEnemies();
