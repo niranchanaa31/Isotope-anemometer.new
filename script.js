@@ -21,7 +21,7 @@ function playTone(freq, dur = 0.12, type = "sine", vol = 0.08, slide = 0) {
     gain.connect(audioCtx.destination);
     osc.start();
     osc.stop(audioCtx.currentTime + dur);
-  } catch (_) {}
+  } catch (_) { }
 }
 
 const sfx = {
@@ -64,6 +64,31 @@ function updateParticles(dt) {
     pt.life -= dt;
     if (pt.life <= 0) particles.splice(i, 1);
   }
+}
+
+// Floating pickup popups (Phase 3 collection animations)
+let floatingTexts = [];
+function spawnFloatingText(x, y, text, color = "#fde047") {
+  floatingTexts.push({ x, y, text, color, life: 0.75, maxLife: 0.75 });
+}
+function updateFloatingTexts(dt) {
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 42 * dt;
+    ft.life -= dt;
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+}
+function drawFloatingTexts() {
+  ctx.save();
+  ctx.font = "bold 14px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  for (const ft of floatingTexts) {
+    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.restore();
 }
 
 function drawParticles() {
@@ -365,9 +390,11 @@ function updatePlayer(dt) {
     if (rectsOverlap(player, box)) {
       c.collected = true;
       collectedCount++;
-      score += c.kind === "star" ? 250 : 100;
+      const pts = c.kind === "star" ? 250 : 100;
+      score += pts;
       sfx.collect();
-      spawnParticles(c.x, bobY, c.kind === "star" ? "#fde047" : "#34d399", 10, 120);
+      spawnParticles(c.x, bobY, c.kind === "star" ? "#fde047" : "#34d399", 14, 150);
+      spawnFloatingText(c.x, bobY - 12, `+${pts}`, c.kind === "star" ? "#fde047" : "#6ee7b7");
       updateHud();
     }
   }
@@ -590,6 +617,7 @@ function drawMenuBackdrop(t) {
 function update(dt) {
   worldTime += dt;
   updateParticles(dt);
+  updateFloatingTexts(dt);
   if (gameState === STATE.PLAYING) {
     updatePlayer(dt);
     updateEnemies(dt);
@@ -614,6 +642,7 @@ function render() {
     drawEnemies();
     drawPlayer();
     drawParticles();
+    drawFloatingTexts();
   }
 }
 
