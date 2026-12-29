@@ -588,7 +588,8 @@ function showMenu() {
 }
 
 function updateHud() {
-  ui.hudLevel.textContent = `Lv. 1: ${level1.name}`;
+  const lvl = LEVELS[currentLevelIndex] || level1;
+  ui.hudLevel.textContent = `Lv. ${currentLevelIndex + 1}: ${lvl.name}`;
   ui.hudHearts.textContent = "❤️".repeat(hearts) + "🖤".repeat(Math.max(0, MAX_HEARTS - hearts));
   ui.hudIngredients.textContent = `🧪 ${collectedCount} / ${totalIngredients}`;
   ui.hudScore.textContent = `✨ ${score}`;
@@ -687,9 +688,21 @@ function drawCollectibles() {
 document.getElementById("btn-play").addEventListener("click", () => {
   hideAllOverlays();
   ui.hud.classList.remove("hidden");
-  resetPlayer();
-  resetLevel1Data();
+  resetInventory();
+  loadLevel(0, false);
   gameState = STATE.PLAYING;
+});
+
+document.getElementById("btn-next-level").addEventListener("click", () => {
+  hideAllOverlays();
+  if (currentLevelIndex + 1 < LEVELS.length) {
+    loadLevel(currentLevelIndex + 1, true);
+    gameState = STATE.PLAYING;
+  } else {
+    gameState = STATE.VICTORY;
+    ui.victoryStats.textContent = `All ${LEVELS.length} potions delivered! Final Score: ${score}`;
+    ui.overlayVictory.classList.remove("hidden");
+  }
 });
 
 document.getElementById("btn-instructions").addEventListener("click", () => {
