@@ -1057,6 +1057,7 @@ function loadLevel(idx, keepScore = false) {
   initSwitchesForLevel(lvl);
   initCastleDoors(lvl);
   initTrapsForLevel(lvl);
+  initBossForLevel(lvl);
   resetPlayer(lvl.spawn ? lvl.spawn.x : 80, lvl.spawn ? lvl.spawn.y : GROUND_Y - 46);
   updateHud();
 }
@@ -1288,6 +1289,108 @@ function getLevelReward(idx) {
   return rewards[idx] || 500;
 }
 
+// Phase 22: Final Boss – Spire Guardian (Level 5)
+let activeBoss = null;
+function initBossForLevel(lvl) {
+  if (lvl.theme !== "spire") {
+    activeBoss = null;
+    return;
+  }
+  activeBoss = {
+    x: 620,
+    y: GROUND_Y - 72,
+    w: 58,
+    h: 72,
+    vx: -95,
+    vy: 0,
+    hp: 3,
+    maxHp: 3,
+    alive: true,
+    attackTimer: 0,
+    hitFlash: 0,
+  };
+}
+
+function updateBoss(dt) {
+  if (!activeBoss || !activeBoss.alive) return;
+  const b = activeBoss;
+  if (b.hitFlash > 0) b.hitFlash -= dt;
+
+  // Patrol horizontally across the spire arena
+  b.x += b.vx * dt;
+  if (b.x < 260) { b.x = 260; b.vx = Math.abs(b.vx); }
+  if (b.x + b.w > 820) { b.x = 820 - b.w; b.vx = -Math.abs(b.vx); }
+
+  // Periodic leap & fireball attack
+  b.attackTimer += dt;
+  if (b.attackTimer >= 2.4 && b.y >= GROUND_Y - b.h) {
+    b.attackTimer = 0;
+    b.vy = -440;
+    const dir = player.x < b.x ? -1 : 1;
+    activeProjectiles.push({
+      x: b.x + b.w / 2,
+      y: b.y + 24,
+      vx: dir * 240,
+      vy: 0,
+      life: 3.5,
+    });
+  }
+
+  b.vy += GRAVITY * dt;
+  b.y += b.vy * dt;
+  if (b.y + b.h >= GROUND_Y) {
+    b.y = GROUND_Y - b.h;
+    b.vy = 0;
+  }
+
+  // Collision: stomp from above damages boss, otherwise hurts player
+  if (rectsOverlap(player, b)) {
+    const stomping = player.vy > 0 && player.y + player.h - player.vy * dt <= b.y + 20;
+    if (stomping) {
+      b.hp -= 1;
+      b.hitFlash = 0.25;
+      player.vy = -460;
+      sfx.stomp();
+      spawnParticles(b.x + b.w / 2, b.y + 10, "#fb923c", 18, 190);
+      spawnFloatingText(b.x + b.w / 2, b.y - 12, "BOSS HIT!", "#fde047");
+      if (b.hp <= 0) {
+        b.alive = false;
+        score += 1000;
+        sfx.portal();
+        spawnParticles(b.x + b.w / 2, b.y + b.h / 2, "#f97316", 32, 240);
+        spawnFloatingText(b.x + b.w / 2, b.y - 16, "BOSS DEFEATED! +1000", "#fde047");
+        updateHud();
+      }
+    } else {
+      damagePlayer(1);
+    }
+  }
+}
+
+function drawBoss() {
+  if (!activeBoss || !activeBoss.alive) return;
+  const b = activeBoss;
+  ctx.save();
+  ctx.fillStyle = b.hitFlash > 0 ? "#fef08a" : "#7f1d1d";
+  ctx.fillRect(b.x, b.y + 12, b.w, b.h - 12);
+  ctx.fillStyle = "#450a0a";
+  ctx.fillRect(b.x + 8, b.y, b.w - 16, 20);
+  // Glowing eyes
+  ctx.fillStyle = "#facc15";
+  ctx.shadowColor = "#f97316";
+  ctx.shadowBlur = 10;
+  ctx.fillRect(b.x + 14, b.y + 18, 10, 6);
+  ctx.fillRect(b.x + 34, b.y + 18, 10, 6);
+  ctx.shadowBlur = 0;
+  // Boss HP bar
+  const bw = 64;
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  ctx.fillRect(b.x + b.w / 2 - bw / 2, b.y - 16, bw, 8);
+  ctx.fillStyle = "#f43f5e";
+  ctx.fillRect(b.x + b.w / 2 - bw / 2, b.y - 16, bw * (b.hp / b.maxHp), 8);
+  ctx.restore();
+}
+
 function drawLevelBackdrop(t) {
   const theme = LEVELS[currentLevelIndex]?.theme;
   if (theme === "spire") return drawSpireBackdrop(t);
@@ -1342,6 +1445,7 @@ function update(dt) {
     updateKeysAndDoors();
     updateTraps();
     updateEnemies(dt);
+    updateBoss(dt);
     updateProjectiles(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
       const deliveryBonus = 500;
@@ -1378,6 +1482,7 @@ function render() {
     drawPortal();
     drawCollectibles();
     drawEnemies();
+    drawBoss();
     drawProjectiles();
     drawPlayer();
     drawParticles();
