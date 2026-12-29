@@ -98,8 +98,6 @@ const STATE = {
 let gameState = STATE.MENU;
 let lastTime = 0;
 let worldTime = 0;
-let currentLevelIndex = 0;
-let totalScore = 0;
 let score = 0;
 let collectedCount = 0;
 let totalIngredients = 0;
@@ -127,52 +125,6 @@ function damagePlayer(amount = 1) {
     gameState = STATE.GAME_OVER;
     ui.goStats.textContent = `You reached Level 1 with score ${score}`;
     ui.overlayGameOver.classList.remove("hidden");
-  }
-}
-
-sfx.bounce = () => playTone(260, 0.18, "sine", 0.1, 380);
-
-// Phase 8: Bouncy mushrooms
-let activeMushrooms = [];
-level2.mushrooms = [
-  { x: 245, y: GROUND_Y - 22, w: 42, h: 22, bounce: 760, squash: 0 },
-  { x: 675, y: GROUND_Y - 22, w: 42, h: 22, bounce: 760, squash: 0 },
-];
-
-function updateMushrooms(dt) {
-  for (const m of activeMushrooms) {
-    if (m.squash > 0) m.squash = Math.max(0, m.squash - dt * 5);
-    if (rectsOverlap(player, m) && player.vy > 0) {
-      player.vy = -m.bounce;
-      player.onGround = false;
-      player.squashX = 0.72;
-      player.squashY = 1.32;
-      m.squash = 1;
-      sfx.bounce();
-      spawnParticles(m.x + m.w / 2, m.y, "#f472b6", 12, 140);
-    }
-  }
-}
-
-function drawMushrooms() {
-  for (const m of activeMushrooms) {
-    const sy = 1 - m.squash * 0.35;
-    const sx = 1 + m.squash * 0.25;
-    ctx.save();
-    ctx.translate(m.x + m.w / 2, m.y + m.h);
-    ctx.scale(sx, sy);
-    ctx.fillStyle = "#fef3c7";
-    ctx.fillRect(-8, -12, 16, 12);
-    ctx.fillStyle = "#ec4899";
-    ctx.beginPath();
-    ctx.ellipse(0, -12, 22, 11, 0, Math.PI, 0, false);
-    ctx.fill();
-    ctx.fillStyle = "#fbcfe8";
-    ctx.beginPath();
-    ctx.arc(-8, -16, 3, 0, Math.PI * 2);
-    ctx.arc(6, -15, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
   }
 }
 
@@ -271,87 +223,8 @@ const level1 = {
   ],
 };
 
-level1.theme = "meadow";
-level1.spawn = { x: 70, y: GROUND_Y - 46 };
-
-const level2 = {
-  name: "Bramblewood Forest",
-  theme: "forest",
-  spawn: { x: 55, y: GROUND_Y - 46 },
-  platforms: [
-    { x: 0, y: GROUND_Y, w: 300, h: 64, type: "ground" },
-    { x: 370, y: GROUND_Y, w: 220, h: 64, type: "ground" },
-    { x: 660, y: GROUND_Y, w: 300, h: 64, type: "ground" },
-    { x: 180, y: 370, w: 120, h: 20, type: "solid" },
-    { x: 560, y: 310, w: 120, h: 20, type: "solid" },
-  ],
-  collectibles: [
-    { x: 240, y: 330, collected: false, kind: "herb" },
-    { x: 620, y: 270, collected: false, kind: "star" },
-  ],
-  enemies: [],
-  portal: { x: 880, y: GROUND_Y - 76, w: 50, h: 76 },
-};
-
-const LEVELS = [level1, level2];
-
-function loadLevel(idx, keepScore = false) {
-  currentLevelIndex = Math.max(0, Math.min(idx, LEVELS.length - 1));
-  const lvl = LEVELS[currentLevelIndex];
-  if (!keepScore) {
-    score = 0;
-    totalScore = 0;
-  }
-  hearts = MAX_HEARTS;
-  collectedCount = 0;
-  lvl.collectibles.forEach((c) => (c.collected = false));
-  activePlatforms = lvl.platforms.map((p) => ({ ...p }));
-  activeCollectibles = lvl.collectibles;
-  activeEnemies = (lvl.enemies || []).map((e) => ({ ...e, alive: true }));
-  activeMushrooms = (lvl.mushrooms || []).map((m) => ({ ...m, squash: 0 }));
-  activePortal = lvl.portal;
-  totalIngredients = activeCollectibles.length;
-  particles = [];
-  resetPlayer(lvl.spawn.x, lvl.spawn.y);
-  updateHud();
-}
-
-function drawForestBackdrop(t) {
-  const grad = ctx.createLinearGradient(0, 0, 0, H);
-  grad.addColorStop(0, "#0b241d");
-  grad.addColorStop(0.55, "#153d30");
-  grad.addColorStop(1, "#0d261f");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, H);
-
-  // Far glowing forest trunks
-  for (let i = 0; i < 12; i++) {
-    const tx = i * 92 + ((Math.sin(t * 0.1 + i) * 4) | 0);
-    ctx.fillStyle = i % 2 === 0 ? "#0f2e24" : "#12362a";
-    ctx.fillRect(tx, 60, 26, H - 60);
-    ctx.fillStyle = "rgba(52, 211, 153, 0.08)";
-    ctx.beginPath();
-    ctx.arc(tx + 13, 120 + (i % 3) * 35, 58, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Floating fireflies
-  for (let i = 0; i < 24; i++) {
-    const fx = (i * 137 + t * (10 + (i % 4) * 5)) % W;
-    const fy = 80 + ((i * 73) % (H - 160)) + Math.sin(t * 2 + i) * 14;
-    const a = 0.35 + 0.55 * Math.sin(t * 3 + i * 1.3);
-    ctx.fillStyle = `rgba(190, 242, 100, ${a.toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function drawLevelBackdrop(t) {
-  const theme = LEVELS[currentLevelIndex]?.theme || "meadow";
-  if (theme === "forest") return drawForestBackdrop(t);
-  return drawMenuBackdrop(t);
-}
+let activePlatforms = level1.platforms;
+let activeCollectibles = level1.collectibles;
 
 function resetLevel1Data() {
   score = 0;
@@ -395,6 +268,8 @@ const player = {
   jumpForce: 540,
   facing: 1,
   onGround: false,
+  coyoteTimer: 0,
+  jumpBufferTimer: 0,
   walkCycle: 0,
   invulnTimer: 0,
   squashX: 1,
@@ -430,15 +305,29 @@ function updatePlayer(dt) {
   const accel = player.onGround ? 14 : 9;
   player.vx += (targetVx - player.vx) * Math.min(1, accel * dt);
 
-  if (jumpJustPressed && player.onGround) {
+  if (jumpJustPressed) {
+    player.jumpBufferTimer = 0.12;
+    jumpJustPressed = false;
+  } else if (player.jumpBufferTimer > 0) {
+    player.jumpBufferTimer -= dt;
+  }
+
+  if (player.onGround) {
+    player.coyoteTimer = 0.1;
+  } else if (player.coyoteTimer > 0) {
+    player.coyoteTimer -= dt;
+  }
+
+  if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
     player.vy = -player.jumpForce;
     player.onGround = false;
+    player.coyoteTimer = 0;
+    player.jumpBufferTimer = 0;
     player.squashX = 0.8;
     player.squashY = 1.25;
     sfx.jump();
     spawnParticles(player.x + player.w / 2, player.y + player.h, "#fde68a", 6, 80);
   }
-  jumpJustPressed = false;
 
   player.vy += GRAVITY * dt;
   player.x += player.vx * dt;
@@ -596,45 +485,12 @@ function showMenu() {
   ui.overlayStart.classList.remove("hidden");
 }
 
-let activePlatforms = level1.platforms;
-let activeCollectibles = level1.collectibles;
-
 function updateHud() {
-  const lvl = LEVELS[currentLevelIndex];
-  ui.hudLevel.textContent = `Lv. ${currentLevelIndex + 1}: ${lvl.name}`;
+  ui.hudLevel.textContent = `Lv. 1: ${level1.name}`;
   ui.hudHearts.textContent = "❤️".repeat(hearts) + "🖤".repeat(Math.max(0, MAX_HEARTS - hearts));
   ui.hudIngredients.textContent = `🧪 ${collectedCount} / ${totalIngredients}`;
   ui.hudScore.textContent = `✨ ${score}`;
 }
-
-// Phase 7: Moving platforms update & riding support
-function updatePlatforms(dt) {
-  for (const p of activePlatforms) {
-    if (p.type === "moving") {
-      const prevX = p.x;
-      const prevY = p.y;
-      if (p.axis === "x") {
-        p.x = p.originX + Math.sin(worldTime * p.speed + (p.phase || 0)) * p.range;
-      } else if (p.axis === "y") {
-        p.y = p.originY + Math.sin(worldTime * p.speed + (p.phase || 0)) * p.range;
-      }
-      p.dx = p.x - prevX;
-      p.dy = p.y - prevY;
-      // Carry player when standing on moving platform
-      const standingOn =
-        Math.abs(player.y + player.h - prevY) < 6 &&
-        player.x + player.w > prevX &&
-        player.x < prevX + p.w;
-      if (standingOn) {
-        player.x += p.dx;
-        player.y += p.dy;
-      }
-    }
-  }
-}
-
-const level2MovingTest = { x: 350, y: 365, originX: 350, originY: 365, w: 110, h: 18, type: "moving", axis: "x", range: 70, speed: 1.8 };
-level2.platforms.push(level2MovingTest);
 
 function drawPlatforms() {
   for (const p of activePlatforms) {
@@ -643,13 +499,6 @@ function drawPlatforms() {
       ctx.fillRect(p.x, p.y, p.w, p.h);
       ctx.fillStyle = "#4ade80";
       ctx.fillRect(p.x, p.y, p.w, 8);
-    } else if (p.type === "moving") {
-      ctx.fillStyle = "#6d28d9";
-      ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.fillStyle = "#c4b5fd";
-      ctx.fillRect(p.x, p.y, p.w, 5);
-      ctx.strokeStyle = "#fde68a";
-      ctx.strokeRect(p.x, p.y, p.w, p.h);
     } else {
       ctx.fillStyle = "#5c3d2e";
       ctx.fillRect(p.x, p.y, p.w, p.h);
@@ -692,36 +541,10 @@ function drawCollectibles() {
 document.getElementById("btn-play").addEventListener("click", () => {
   hideAllOverlays();
   ui.hud.classList.remove("hidden");
-  loadLevel(0, false);
+  resetPlayer();
+  resetLevel1Data();
   gameState = STATE.PLAYING;
 });
-
-document.getElementById("btn-next-level").addEventListener("click", () => {
-  hideAllOverlays();
-  if (currentLevelIndex + 1 < LEVELS.length) {
-    loadLevel(currentLevelIndex + 1, true);
-    gameState = STATE.PLAYING;
-  } else {
-    gameState = STATE.VICTORY;
-    ui.victoryStats.textContent = `All ${LEVELS.length} potions delivered! Final Score: ${score}`;
-    ui.overlayVictory.classList.remove("hidden");
-  }
-});
-
-document.getElementById("btn-retry").addEventListener("click", () => {
-  hideAllOverlays();
-  loadLevel(currentLevelIndex, true);
-  gameState = STATE.PLAYING;
-});
-
-document.getElementById("btn-go-menu").addEventListener("click", showMenu);
-document.getElementById("btn-play-again").addEventListener("click", () => {
-  hideAllOverlays();
-  ui.hud.classList.remove("hidden");
-  loadLevel(0, false);
-  gameState = STATE.PLAYING;
-});
-document.getElementById("btn-victory-menu").addEventListener("click", showMenu);
 
 document.getElementById("btn-instructions").addEventListener("click", () => {
   ui.overlayInstructions.classList.remove("hidden");
@@ -768,15 +591,13 @@ function update(dt) {
   worldTime += dt;
   updateParticles(dt);
   if (gameState === STATE.PLAYING) {
-    updatePlatforms(dt);
-    updateMushrooms(dt);
     updatePlayer(dt);
     updateEnemies(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
       sfx.portal();
       spawnParticles(activePortal.x + 25, activePortal.y + 38, "#c084fc", 22, 200);
       gameState = STATE.LEVEL_COMPLETE;
-      ui.lcTitle.textContent = `Level ${currentLevelIndex + 1} Cleared!`;
+      ui.lcTitle.textContent = `Level 1 Cleared!`;
       ui.lcStats.textContent = `Score: ${score} | Ingredients: ${collectedCount}/${totalIngredients}`;
       ui.overlayLevelComplete.classList.remove("hidden");
     }
@@ -785,18 +606,15 @@ function update(dt) {
 
 function render() {
   ctx.clearRect(0, 0, W, H);
-  if (gameState === STATE.MENU) {
-    drawMenuBackdrop(worldTime);
-    return;
+  drawMenuBackdrop(worldTime);
+  if (gameState !== STATE.MENU) {
+    drawPlatforms();
+    drawPortal();
+    drawCollectibles();
+    drawEnemies();
+    drawPlayer();
+    drawParticles();
   }
-  drawLevelBackdrop(worldTime);
-  drawPlatforms();
-  drawMushrooms();
-  drawPortal();
-  drawCollectibles();
-  drawEnemies();
-  drawPlayer();
-  drawParticles();
 }
 
 function gameLoop(timestamp) {
