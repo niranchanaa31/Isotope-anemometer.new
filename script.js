@@ -1,7 +1,81 @@
 /* ============================================================
  * G0445 – POTION RUNNER
- * Phase 4: Slime enemies, patrol AI, health & delivery portal
+ * Phase 5: Web Audio SFX, Particle Effects & Level 1 Polish
  * ============================================================ */
+
+// Simple Web Audio API synthesizer (no external assets needed)
+let audioCtx = null;
+function playTone(freq, dur = 0.12, type = "sine", vol = 0.08, slide = 0) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (slide !== 0) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+    }
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  } catch (_) {}
+}
+
+const sfx = {
+  jump: () => playTone(320, 0.12, "triangle", 0.08, 220),
+  collect: () => playTone(660, 0.14, "sine", 0.09, 320),
+  stomp: () => playTone(190, 0.14, "square", 0.07, -100),
+  hurt: () => playTone(170, 0.22, "sawtooth", 0.08, -90),
+  portal: () => {
+    playTone(523, 0.14, "sine", 0.09, 0);
+    setTimeout(() => playTone(659, 0.14, "sine", 0.09, 0), 90);
+    setTimeout(() => playTone(784, 0.26, "sine", 0.1, 0), 180);
+  },
+};
+
+// Particle system
+let particles = [];
+function spawnParticles(x, y, color, count = 10, speed = 140) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const mag = 30 + Math.random() * speed;
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * mag,
+      vy: Math.sin(angle) * mag - 40,
+      life: 0.35 + Math.random() * 0.28,
+      maxLife: 0.63,
+      size: 2.5 + Math.random() * 3.5,
+      color,
+    });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vy += 320 * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function drawParticles() {
+  for (const pt of particles) {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
@@ -44,6 +118,8 @@ function damagePlayer(amount = 1) {
   hearts = Math.max(0, hearts - amount);
   player.invulnTimer = 1.3;
   player.vy = -300;
+  sfx.hurt();
+  spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#fb7185", 12, 160);
   updateHud();
   if (hearts <= 0) {
     gameState = STATE.GAME_OVER;
@@ -70,6 +146,8 @@ function updateEnemies(dt) {
         e.alive = false;
         player.vy = -420;
         score += 150;
+        sfx.stomp();
+        spawnParticles(e.x + e.w / 2, e.y + e.h / 2, "#4ade80", 14, 170);
         updateHud();
       } else {
         damagePlayer(1);
@@ -230,6 +308,8 @@ function updatePlayer(dt) {
     player.onGround = false;
     player.squashX = 0.8;
     player.squashY = 1.25;
+    sfx.jump();
+    spawnParticles(player.x + player.w / 2, player.y + player.h, "#fde68a", 6, 80);
   }
   jumpJustPressed = false;
 
@@ -270,6 +350,8 @@ function updatePlayer(dt) {
       c.collected = true;
       collectedCount++;
       score += c.kind === "star" ? 250 : 100;
+      sfx.collect();
+      spawnParticles(c.x, bobY, c.kind === "star" ? "#fde047" : "#34d399", 10, 120);
       updateHud();
     }
   }
@@ -491,10 +573,13 @@ function drawMenuBackdrop(t) {
 
 function update(dt) {
   worldTime += dt;
+  updateParticles(dt);
   if (gameState === STATE.PLAYING) {
     updatePlayer(dt);
     updateEnemies(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
+      sfx.portal();
+      spawnParticles(activePortal.x + 25, activePortal.y + 38, "#c084fc", 22, 200);
       gameState = STATE.LEVEL_COMPLETE;
       ui.lcTitle.textContent = `Level 1 Cleared!`;
       ui.lcStats.textContent = `Score: ${score} | Ingredients: ${collectedCount}/${totalIngredients}`;
@@ -512,6 +597,7 @@ function render() {
     drawCollectibles();
     drawEnemies();
     drawPlayer();
+    drawParticles();
   }
 }
 
