@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0445 – POTION RUNNER</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <div id="canvas-wrap">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+      <!-- HUD -->
+      <div id="hud" class="hidden">
+        <div class="hud-group">
+          <div class="hud-pill" id="hud-level">Lv. 1: Whispering Meadow</div>
+          <div class="hud-pill" id="hud-hearts">❤️❤️❤️</div>
+        </div>
+        <div class="hud-group">
+          <div class="hud-pill" id="hud-ingredients">🧪 0 / 0</div>
+          <div class="hud-pill" id="hud-score">✨ 0</div>
+          <button id="btn-pause" class="hud-btn" title="Pause (P / Esc)">⏸</button>
+        </div>
+      </div>
+
+      <!-- Ability bar (shown when unlocked) -->
+      <div id="ability-bar" class="hidden">
+        <div class="ability-chip hidden" id="chip-doublejump">🪶 Double Jump</div>
+        <div class="ability-chip hidden" id="chip-dash">💨 Dash <span id="dash-cd">READY</span></div>
+        <div class="ability-chip hidden" id="chip-shield">🛡️ Shield <span id="shield-timer">0s</span></div>
+      </div>
+
+      <!-- Start Screen -->
+      <div id="overlay-start" class="overlay">
+        <div class="panel">
+          <div class="badge">PROJECT G0445</div>
+          <h1 class="title">POTION RUNNER</h1>
+          <p class="subtitle">
+            Dash through 5 enchanted realms, gather rare ingredients, and deliver the royal elixir!
+          </p>
+          <div class="btn-row">
+            <button id="btn-play" class="btn primary">Start Adventure</button>
+            <button id="btn-instructions" class="btn secondary">Instructions</button>
+          </div>
+          <div class="level-preview-row">
+            <span>1. Meadow</span>
+            <span>2. Forest</span>
+            <span>3. Caverns</span>
+            <span>4. Sky Ruins</span>
+            <span>5. Spire</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Instructions Overlay -->
+      <div id="overlay-instructions" class="overlay hidden">
+        <div class="panel wide">
+          <h2 class="panel-title">How to Play</h2>
+          <div class="controls-grid">
+            <div class="ctrl-item"><kbd>A / D</kbd> or <kbd>← / →</kbd><span>Move Apprentice</span></div>
+            <div class="ctrl-item"><kbd>W / ↑ / Space</kbd><span>Jump (Double Jump in Lv. 3+)</span></div>
+            <div class="ctrl-item"><kbd>Shift / K</kbd><span>Swift Dash (Lv. 4+)</span></div>
+            <div class="ctrl-item"><kbd>P / Esc</kbd><span>Pause Game</span></div>
+            <div class="ctrl-item"><kbd>R</kbd><span>Restart Level</span></div>
+          </div>
+          <p class="tip-text">
+            Collect magical ingredients, stomp enemies from above, and reach the glowing <strong>Delivery Portal</strong> to complete each level.
+          </p>
+          <button id="btn-close-instructions" class="btn primary">Got It</button>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="overlay-pause" class="overlay hidden">
+        <div class="panel">
+          <h2 class="panel-title">Game Paused</h2>
+          <div class="btn-col">
+            <button id="btn-resume" class="btn primary">Resume</button>
+            <button id="btn-restart-level" class="btn secondary">Restart Level</button>
+            <button id="btn-quit-menu" class="btn ghost">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Level Complete Overlay -->
+      <div id="overlay-level-complete" class="overlay hidden">
+        <div class="panel">
+          <div class="badge gold">DELIVERY COMPLETE</div>
+          <h2 class="panel-title" id="lc-title">Level 1 Cleared!</h2>
+          <p class="subtitle" id="lc-stats">Score: 0 | Ingredients: 0/0</p>
+          <button id="btn-next-level" class="btn primary">Next Realm →</button>
+        </div>
+      </div>
+
+      <!-- Game Over Overlay -->
+      <div id="overlay-gameover" class="overlay hidden">
+        <div class="panel">
+          <div class="badge danger">POTION SPILLED</div>
+          <h2 class="panel-title">Try Again!</h2>
+          <p class="subtitle" id="go-stats">You reached Level 1</p>
+          <div class="btn-row">
+            <button id="btn-retry" class="btn primary">Restart Level</button>
+            <button id="btn-go-menu" class="btn secondary">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory Overlay -->
+      <div id="overlay-victory" class="overlay hidden">
+        <div class="panel">
+          <div class="badge gold">GRAND ALCHEMIST</div>
+          <h1 class="title small">VICTORY!</h1>
+          <p class="subtitle" id="victory-stats">All 5 potions delivered!</p>
+          <div class="btn-row">
+            <button id="btn-play-again" class="btn primary">Play Again</button>
+            <button id="btn-victory-menu" class="btn secondary">Main Menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
