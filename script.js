@@ -1481,17 +1481,23 @@ function update(dt) {
     updateBoss(dt);
     updateProjectiles(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
-      const deliveryBonus = 500;
+      const deliveryBonus = getLevelReward(currentLevelIndex);
       score += deliveryBonus;
+      levelScores[currentLevelIndex] = score;
       updateHud();
       sfx.portal();
-      spawnParticles(activePortal.x + 25, activePortal.y + 38, "#c084fc", 22, 200);
+      spawnParticles(activePortal.x + 25, activePortal.y + 38, currentLevelIndex === LEVELS.length - 1 ? "#fde047" : "#c084fc", 28, 220);
       spawnFloatingText(activePortal.x + 25, activePortal.y - 16, `+${deliveryBonus}`, "#fde047");
-      gameState = STATE.LEVEL_COMPLETE;
-      ui.lcTitle.textContent = `Level 1 Cleared!`;
-      ui.lcStats.textContent = `Score: ${score} | Ingredients: ${collectedCount}/${totalIngredients}`;
-      ui.lcStats.textContent = `Final Score: ${score} (incl. +${deliveryBonus} delivery bonus) | Potions: ${collectedCount}/${totalIngredients}`;
-      ui.overlayLevelComplete.classList.remove("hidden");
+      if (currentLevelIndex === LEVELS.length - 1) {
+        gameState = STATE.VICTORY;
+        ui.victoryStats.textContent = `All 5 potions delivered! Final Score: ${score} (incl. +${deliveryBonus} grand delivery reward)`;
+        ui.overlayVictory.classList.remove("hidden");
+      } else {
+        gameState = STATE.LEVEL_COMPLETE;
+        ui.lcTitle.textContent = `Level ${currentLevelIndex + 1} Cleared!`;
+        ui.lcStats.textContent = `Final Score: ${score} (incl. +${deliveryBonus} reward) | Potions: ${collectedCount}/${totalIngredients}`;
+        ui.overlayLevelComplete.classList.remove("hidden");
+      }
     }
   }
 }
