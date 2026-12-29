@@ -886,6 +886,7 @@ function loadLevel(idx, keepScore = false) {
   particles = [];
   floatingTexts = [];
   initFallingRocksForLevel(lvl);
+  initSwitchesForLevel(lvl);
   resetPlayer(lvl.spawn ? lvl.spawn.x : 80, lvl.spawn ? lvl.spawn.y : GROUND_Y - 46);
   updateHud();
 }
@@ -934,6 +935,41 @@ function updateFallingRocks(dt) {
         r.state = "wait";
       }
     }
+  }
+}
+
+// Phase 14: Cave puzzle switches & hidden paths
+let activeSwitches = [];
+function initSwitchesForLevel(lvl) {
+  if (lvl.theme !== "cave") {
+    activeSwitches = [];
+    return;
+  }
+  activeSwitches = [
+    { x: 400, y: 299, w: 22, h: 16, activated: false },
+  ];
+}
+
+function updateSwitches() {
+  for (const sw of activeSwitches) {
+    if (!sw.activated && rectsOverlap(player, sw)) {
+      sw.activated = true;
+      sfx.collect();
+      spawnParticles(sw.x + sw.w / 2, sw.y, "#38bdf8", 16, 150);
+      spawnFloatingText(sw.x + sw.w / 2, sw.y - 16, "PATH UNLOCKED!", "#7dd3fc");
+      activePlatforms.push({ x: 640, y: 245, w: 125, h: 18, type: "solid" });
+    }
+  }
+}
+
+function drawSwitches() {
+  for (const sw of activeSwitches) {
+    ctx.save();
+    ctx.fillStyle = sw.activated ? "#22d3ee" : "#f59e0b";
+    ctx.fillRect(sw.x, sw.y + (sw.activated ? 8 : 0), sw.w, sw.activated ? 8 : 16);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(sw.x - 3, sw.y + 12, sw.w + 6, 4);
+    ctx.restore();
   }
 }
 
@@ -1000,6 +1036,7 @@ function update(dt) {
     updatePlayer(dt);
     updateObstacles(dt);
     updateFallingRocks(dt);
+    updateSwitches();
     updateEnemies(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
       const deliveryBonus = 500;
@@ -1029,6 +1066,7 @@ function render() {
     drawLevelBackdrop(worldTime);
     drawPlatforms();
     drawObstacles();
+    drawSwitches();
     drawFallingRocks();
     drawPortal();
     drawCollectibles();
