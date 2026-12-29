@@ -785,7 +785,68 @@ const level2 = {
   portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
 };
 
-const LEVELS = [level1, level2];
+// Phase 11: Crystal Caverns environment (Level 3)
+function drawCaveBackdrop(t) {
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#0b0a1a");
+  grad.addColorStop(0.55, "#191538");
+  grad.addColorStop(1, "#0d1b2a");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Glowing crystal clusters along background walls
+  for (let i = 0; i < 8; i++) {
+    const cx = i * 130 + 40;
+    const ch = 48 + (i % 3) * 26;
+    const glow = 0.25 + 0.15 * Math.sin(t * 2 + i);
+    ctx.save();
+    ctx.fillStyle = `rgba(56, 189, 248, ${glow.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(cx, GROUND_Y - ch * 0.5, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = i % 2 === 0 ? "#38bdf8" : "#a855f7";
+    ctx.beginPath();
+    ctx.moveTo(cx - 12, GROUND_Y);
+    ctx.lineTo(cx, GROUND_Y - ch);
+    ctx.lineTo(cx + 12, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Sparkling cavern dust
+  for (let i = 0; i < 28; i++) {
+    const sx = (i * 151 + t * 6) % W;
+    const sy = 50 + ((i * 67) % (H - 120)) + Math.sin(t * 1.5 + i) * 8;
+    const a = 0.25 + 0.65 * Math.abs(Math.sin(t * 2.4 + i));
+    ctx.fillStyle = `rgba(186, 230, 253, ${a.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+const level3 = {
+  name: "Crystal Caverns",
+  theme: "cave",
+  spawn: { x: 55, y: GROUND_Y - 46 },
+  platforms: [
+    { x: 0, y: GROUND_Y, w: W, h: 64, type: "ground" },
+    { x: 160, y: 390, w: 120, h: 20, type: "solid" },
+    { x: 350, y: 315, w: 120, h: 20, type: "solid" },
+    { x: 540, y: 250, w: 120, h: 20, type: "solid" },
+    { x: 720, y: 335, w: 120, h: 20, type: "solid" },
+  ],
+  collectibles: [
+    { x: 220, y: 350, collected: false, kind: "crystal" },
+    { x: 410, y: 275, collected: false, kind: "crystal" },
+    { x: 600, y: 210, collected: false, kind: "star" },
+  ],
+  enemies: [],
+  portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
+};
+
+const LEVELS = [level1, level2, level3];
 
 function loadLevel(idx, keepScore = false) {
   currentLevelIndex = Math.max(0, Math.min(idx, LEVELS.length - 1));
@@ -806,7 +867,9 @@ function loadLevel(idx, keepScore = false) {
 }
 
 function drawLevelBackdrop(t) {
-  if (LEVELS[currentLevelIndex]?.theme === "forest") return drawForestBackdrop(t);
+  const theme = LEVELS[currentLevelIndex]?.theme;
+  if (theme === "cave") return drawCaveBackdrop(t);
+  if (theme === "forest") return drawForestBackdrop(t);
   return drawMenuBackdrop(t);
 }
 
