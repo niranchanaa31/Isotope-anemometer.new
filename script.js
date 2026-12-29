@@ -265,6 +265,11 @@ function drawPortal() {
   ctx.beginPath();
   ctx.ellipse(0, 0, (p.w / 6) * pulse, (p.h / 4) * pulse, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.font = "bold 11px 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fde68a";
+  ctx.fillText("DELIVER", 0, -p.h / 2 - 10);
   ctx.restore();
 }
 
@@ -666,11 +671,15 @@ function update(dt) {
     updateObstacles(dt);
     updateEnemies(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
+      const deliveryBonus = 500;
+      score += deliveryBonus;
+      updateHud();
       sfx.portal();
       spawnParticles(activePortal.x + 25, activePortal.y + 38, "#c084fc", 22, 200);
+      spawnFloatingText(activePortal.x + 25, activePortal.y - 16, `+${deliveryBonus}`, "#fde047");
       gameState = STATE.LEVEL_COMPLETE;
       ui.lcTitle.textContent = `Level 1 Cleared!`;
-      ui.lcStats.textContent = `Score: ${score} | Ingredients: ${collectedCount}/${totalIngredients}`;
+      ui.lcStats.textContent = `Final Score: ${score} (incl. +${deliveryBonus} delivery bonus) | Potions: ${collectedCount}/${totalIngredients}`;
       ui.overlayLevelComplete.classList.remove("hidden");
     }
   }
