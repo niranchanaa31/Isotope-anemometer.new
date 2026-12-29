@@ -131,6 +131,13 @@ function drawFloatingTexts() {
   ctx.restore();
 }
 
+// Phase 8: Ingredient inventory system
+let inventory = { herb: 0, star: 0, crystal: 0 };
+
+function resetInventory() {
+  inventory = { herb: 0, star: 0, crystal: 0 };
+}
+
 function drawParticles() {
   for (const pt of particles) {
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -455,11 +462,14 @@ function updatePlayer(dt) {
     if (rectsOverlap(player, box)) {
       c.collected = true;
       collectedCount++;
-      const pts = c.kind === "star" ? 250 : 100;
+      const kindKey = c.kind === "star" ? "star" : c.kind === "crystal" ? "crystal" : "herb";
+      inventory[kindKey] = (inventory[kindKey] || 0) + 1;
+      const pts = c.kind === "crystal" ? 200 : c.kind === "star" ? 250 : 100;
       score += pts;
       sfx.collect();
-      spawnParticles(c.x, bobY, c.kind === "star" ? "#fde047" : "#34d399", 14, 150);
-      spawnFloatingText(c.x, bobY - 12, `+${pts}`, c.kind === "star" ? "#fde047" : "#6ee7b7");
+      const burstColor = c.kind === "crystal" ? "#a78bfa" : c.kind === "star" ? "#fde047" : "#34d399";
+      spawnParticles(c.x, bobY, burstColor, 14, 150);
+      spawnFloatingText(c.x, bobY - 12, `+${pts}`, burstColor);
       updateHud();
     }
   }
@@ -608,7 +618,19 @@ function drawCollectibles() {
     const bobY = c.y + Math.sin(worldTime * 4 + c.x * 0.02) * 5;
     ctx.save();
     ctx.translate(c.x, bobY);
-    if (c.kind === "star") {
+    if (c.kind === "crystal") {
+      ctx.rotate(Math.sin(worldTime * 3 + c.x) * 0.25);
+      ctx.fillStyle = "#c084fc";
+      ctx.shadowColor = "#a855f7";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(8, 0);
+      ctx.lineTo(0, 11);
+      ctx.lineTo(-8, 0);
+      ctx.closePath();
+      ctx.fill();
+    } else if (c.kind === "star") {
       ctx.fillStyle = "#fde047";
       ctx.shadowColor = "#facc15";
       ctx.shadowBlur = 12;
@@ -708,7 +730,7 @@ const level2 = {
   collectibles: [
     { x: 245, y: 340, collected: false, kind: "herb" },
     { x: 465, y: 285, collected: false, kind: "star" },
-    { x: 705, y: 325, collected: false, kind: "herb" },
+    { x: 705, y: 325, collected: false, kind: "crystal" },
   ],
   enemies: [
     { x: 320, y: 290, w: 28, h: 28, vx: 70, minX: 220, maxX: 520, alive: true, kind: "wisp", baseY: 290 },
