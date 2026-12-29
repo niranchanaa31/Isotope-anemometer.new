@@ -869,7 +869,67 @@ const level3 = {
   portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
 };
 
-const LEVELS = [level1, level2, level3];
+// Phase 16: Wizard's Castle environment (Level 4)
+function drawCastleBackdrop(t) {
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#1c1230");
+  grad.addColorStop(0.55, "#2d1e4f");
+  grad.addColorStop(1, "#1b1429");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Stone corridor arches
+  for (let i = 0; i < 5; i++) {
+    const ax = i * 200 + 20;
+    ctx.fillStyle = "rgba(15, 10, 28, 0.55)";
+    ctx.fillRect(ax, 120, 120, GROUND_Y - 120);
+    ctx.beginPath();
+    ctx.arc(ax + 60, 120, 60, Math.PI, 0, false);
+    ctx.fill();
+
+    // Hanging magical banner
+    ctx.fillStyle = i % 2 === 0 ? "#7c3aed" : "#b45309";
+    ctx.fillRect(ax + 48, 120, 24, 62);
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(ax + 60, 145, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flickering wall torch
+    const fx = ax - 24;
+    const fy = 220;
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(fx, fy, 6, 22);
+    const flicker = 0.75 + 0.25 * Math.sin(t * 14 + i);
+    ctx.fillStyle = `rgba(251, 146, 60, ${flicker.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(fx + 3, fy - 4, 8 * flicker, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+const level4 = {
+  name: "Wizard's Castle",
+  theme: "castle",
+  spawn: { x: 55, y: GROUND_Y - 46 },
+  platforms: [
+    { x: 0, y: GROUND_Y, w: W, h: 64, type: "ground" },
+    { x: 160, y: 385, w: 120, h: 20, type: "solid" },
+    { x: 350, y: 315, w: 120, h: 20, type: "solid" },
+    { x: 540, y: 265, w: 120, h: 20, type: "solid" },
+    { x: 720, y: 340, w: 120, h: 20, type: "solid" },
+  ],
+  collectibles: [
+    { x: 220, y: 345, collected: false, kind: "herb" },
+    { x: 410, y: 275, collected: false, kind: "crystal" },
+    { x: 600, y: 225, collected: false, kind: "rare_crystal" },
+    { x: 780, y: 300, collected: false, kind: "star" },
+  ],
+  enemies: [],
+  portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
+};
+
+const LEVELS = [level1, level2, level3, level4];
 
 function loadLevel(idx, keepScore = false) {
   currentLevelIndex = Math.max(0, Math.min(idx, LEVELS.length - 1));
@@ -993,6 +1053,7 @@ let levelScores = [];
 
 function drawLevelBackdrop(t) {
   const theme = LEVELS[currentLevelIndex]?.theme;
+  if (theme === "castle") return drawCastleBackdrop(t);
   if (theme === "cave") return drawCaveBackdrop(t);
   if (theme === "forest") return drawForestBackdrop(t);
   return drawMenuBackdrop(t);
