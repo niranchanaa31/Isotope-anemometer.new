@@ -1,6 +1,6 @@
 /* ============================================================
  * G0445 – POTION RUNNER
- * Phase 3: Level 1 platforms, meadow parallax, collectibles & score
+ * Phase 4: Slime enemies, patrol AI, health & delivery portal
  * ============================================================ */
 
 const canvas = document.getElementById("gameCanvas");
@@ -27,6 +27,100 @@ let worldTime = 0;
 let score = 0;
 let collectedCount = 0;
 let totalIngredients = 0;
+let hearts = 3;
+const MAX_HEARTS = 3;
+
+// Level 1 portal & enemies
+level1.portal = { x: 878, y: GROUND_Y - 76, w: 50, h: 76 };
+level1.enemies = [
+  { x: 350, y: GROUND_Y - 26, w: 34, h: 26, vx: 70, minX: 240, maxX: 500, alive: true, kind: "slime" },
+  { x: 640, y: GROUND_Y - 26, w: 34, h: 26, vx: -85, minX: 560, maxX: 790, alive: true, kind: "slime" },
+];
+let activeEnemies = [];
+let activePortal = null;
+
+function damagePlayer(amount = 1) {
+  if (player.invulnTimer > 0) return;
+  hearts = Math.max(0, hearts - amount);
+  player.invulnTimer = 1.3;
+  player.vy = -300;
+  updateHud();
+  if (hearts <= 0) {
+    gameState = STATE.GAME_OVER;
+    ui.goStats.textContent = `You reached Level 1 with score ${score}`;
+    ui.overlayGameOver.classList.remove("hidden");
+  }
+}
+
+function updateEnemies(dt) {
+  for (const e of activeEnemies) {
+    if (!e.alive) continue;
+    e.x += e.vx * dt;
+    if (e.x <= e.minX) {
+      e.x = e.minX;
+      e.vx = Math.abs(e.vx);
+    } else if (e.x + e.w >= e.maxX) {
+      e.x = e.maxX - e.w;
+      e.vx = -Math.abs(e.vx);
+    }
+
+    if (rectsOverlap(player, e)) {
+      const fallingOnto = player.vy > 0 && player.y + player.h - player.vy * dt <= e.y + 14;
+      if (fallingOnto) {
+        e.alive = false;
+        player.vy = -420;
+        score += 150;
+        updateHud();
+      } else {
+        damagePlayer(1);
+      }
+    }
+  }
+}
+
+function drawEnemies() {
+  for (const e of activeEnemies) {
+    if (!e.alive) continue;
+    ctx.save();
+    const wobble = Math.sin(worldTime * 8 + e.x * 0.05) * 2;
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.ellipse(e.x + e.w / 2, e.y + e.h - 10 + wobble * 0.3, e.w / 2, 13 - wobble * 0.3, 0, Math.PI, 0, false);
+    ctx.lineTo(e.x + e.w, e.y + e.h);
+    ctx.lineTo(e.x, e.y + e.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#052e16";
+    ctx.beginPath();
+    ctx.arc(e.x + 11, e.y + 13, 2.5, 0, Math.PI * 2);
+    ctx.arc(e.x + 23, e.y + 13, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawPortal() {
+  if (!activePortal) return;
+  const p = activePortal;
+  const pulse = 0.88 + 0.12 * Math.sin(worldTime * 5);
+  ctx.save();
+  ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
+  ctx.shadowColor = "#c084fc";
+  ctx.shadowBlur = 22 * pulse;
+  ctx.fillStyle = "#581c87";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, (p.w / 2) * pulse, (p.h / 2) * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#a855f7";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, (p.w / 3) * pulse, (p.h / 2.6) * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f5d0fe";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, (p.w / 6) * pulse, (p.h / 4) * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
 
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -56,10 +150,13 @@ let activeCollectibles = level1.collectibles;
 
 function resetLevel1Data() {
   score = 0;
+  hearts = MAX_HEARTS;
   collectedCount = 0;
   level1.collectibles.forEach((c) => (c.collected = false));
   activePlatforms = level1.platforms;
   activeCollectibles = level1.collectibles;
+  activeEnemies = level1.enemies.map((e) => ({ ...e, alive: true }));
+  activePortal = level1.portal;
   totalIngredients = activeCollectibles.length;
   updateHud();
 }
@@ -292,6 +389,7 @@ function showMenu() {
 
 function updateHud() {
   ui.hudLevel.textContent = `Lv. 1: ${level1.name}`;
+  ui.hudHearts.textContent = "❤️".repeat(hearts) + "🖤".repeat(Math.max(0, MAX_HEARTS - hearts));
   ui.hudIngredients.textContent = `🧪 ${collectedCount} / ${totalIngredients}`;
   ui.hudScore.textContent = `✨ ${score}`;
 }
@@ -395,6 +493,13 @@ function update(dt) {
   worldTime += dt;
   if (gameState === STATE.PLAYING) {
     updatePlayer(dt);
+    updateEnemies(dt);
+    if (activePortal && rectsOverlap(player, activePortal)) {
+      gameState = STATE.LEVEL_COMPLETE;
+      ui.lcTitle.textContent = `Level 1 Cleared!`;
+      ui.lcStats.textContent = `Score: ${score} | Ingredients: ${collectedCount}/${totalIngredients}`;
+      ui.overlayLevelComplete.classList.remove("hidden");
+    }
   }
 }
 
@@ -403,7 +508,9 @@ function render() {
   drawMenuBackdrop(worldTime);
   if (gameState !== STATE.MENU) {
     drawPlatforms();
+    drawPortal();
     drawCollectibles();
+    drawEnemies();
     drawPlayer();
   }
 }
