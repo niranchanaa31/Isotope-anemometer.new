@@ -98,6 +98,8 @@ const STATE = {
 let gameState = STATE.MENU;
 let lastTime = 0;
 let worldTime = 0;
+let currentLevelIndex = 0;
+let totalScore = 0;
 let score = 0;
 let collectedCount = 0;
 let totalIngredients = 0;
@@ -223,8 +225,86 @@ const level1 = {
   ],
 };
 
-let activePlatforms = level1.platforms;
-let activeCollectibles = level1.collectibles;
+level1.theme = "meadow";
+level1.spawn = { x: 70, y: GROUND_Y - 46 };
+
+const level2 = {
+  name: "Bramblewood Forest",
+  theme: "forest",
+  spawn: { x: 55, y: GROUND_Y - 46 },
+  platforms: [
+    { x: 0, y: GROUND_Y, w: 300, h: 64, type: "ground" },
+    { x: 370, y: GROUND_Y, w: 220, h: 64, type: "ground" },
+    { x: 660, y: GROUND_Y, w: 300, h: 64, type: "ground" },
+    { x: 180, y: 370, w: 120, h: 20, type: "solid" },
+    { x: 560, y: 310, w: 120, h: 20, type: "solid" },
+  ],
+  collectibles: [
+    { x: 240, y: 330, collected: false, kind: "herb" },
+    { x: 620, y: 270, collected: false, kind: "star" },
+  ],
+  enemies: [],
+  portal: { x: 880, y: GROUND_Y - 76, w: 50, h: 76 },
+};
+
+const LEVELS = [level1, level2];
+
+function loadLevel(idx, keepScore = false) {
+  currentLevelIndex = Math.max(0, Math.min(idx, LEVELS.length - 1));
+  const lvl = LEVELS[currentLevelIndex];
+  if (!keepScore) {
+    score = 0;
+    totalScore = 0;
+  }
+  hearts = MAX_HEARTS;
+  collectedCount = 0;
+  lvl.collectibles.forEach((c) => (c.collected = false));
+  activePlatforms = lvl.platforms.map((p) => ({ ...p }));
+  activeCollectibles = lvl.collectibles;
+  activeEnemies = (lvl.enemies || []).map((e) => ({ ...e, alive: true }));
+  activePortal = lvl.portal;
+  totalIngredients = activeCollectibles.length;
+  particles = [];
+  resetPlayer(lvl.spawn.x, lvl.spawn.y);
+  updateHud();
+}
+
+function drawForestBackdrop(t) {
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#0b241d");
+  grad.addColorStop(0.55, "#153d30");
+  grad.addColorStop(1, "#0d261f");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Far glowing forest trunks
+  for (let i = 0; i < 12; i++) {
+    const tx = i * 92 + ((Math.sin(t * 0.1 + i) * 4) | 0);
+    ctx.fillStyle = i % 2 === 0 ? "#0f2e24" : "#12362a";
+    ctx.fillRect(tx, 60, 26, H - 60);
+    ctx.fillStyle = "rgba(52, 211, 153, 0.08)";
+    ctx.beginPath();
+    ctx.arc(tx + 13, 120 + (i % 3) * 35, 58, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Floating fireflies
+  for (let i = 0; i < 24; i++) {
+    const fx = (i * 137 + t * (10 + (i % 4) * 5)) % W;
+    const fy = 80 + ((i * 73) % (H - 160)) + Math.sin(t * 2 + i) * 14;
+    const a = 0.35 + 0.55 * Math.sin(t * 3 + i * 1.3);
+    ctx.fillStyle = `rgba(190, 242, 100, ${a.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawLevelBackdrop(t) {
+  const theme = LEVELS[currentLevelIndex]?.theme || "meadow";
+  if (theme === "forest") return drawForestBackdrop(t);
+  return drawMenuBackdrop(t);
+}
 
 function resetLevel1Data() {
   score = 0;
@@ -469,8 +549,12 @@ function showMenu() {
   ui.overlayStart.classList.remove("hidden");
 }
 
+let activePlatforms = level1.platforms;
+let activeCollectibles = level1.collectibles;
+
 function updateHud() {
-  ui.hudLevel.textContent = `Lv. 1: ${level1.name}`;
+  const lvl = LEVELS[currentLevelIndex];
+  ui.hudLevel.textContent = `Lv. ${currentLevelIndex + 1}: ${lvl.name}`;
   ui.hudHearts.textContent = "❤️".repeat(hearts) + "🖤".repeat(Math.max(0, MAX_HEARTS - hearts));
   ui.hudIngredients.textContent = `🧪 ${collectedCount} / ${totalIngredients}`;
   ui.hudScore.textContent = `✨ ${score}`;
@@ -525,10 +609,36 @@ function drawCollectibles() {
 document.getElementById("btn-play").addEventListener("click", () => {
   hideAllOverlays();
   ui.hud.classList.remove("hidden");
-  resetPlayer();
-  resetLevel1Data();
+  loadLevel(0, false);
   gameState = STATE.PLAYING;
 });
+
+document.getElementById("btn-next-level").addEventListener("click", () => {
+  hideAllOverlays();
+  if (currentLevelIndex + 1 < LEVELS.length) {
+    loadLevel(currentLevelIndex + 1, true);
+    gameState = STATE.PLAYING;
+  } else {
+    gameState = STATE.VICTORY;
+    ui.victoryStats.textContent = `All ${LEVELS.length} potions delivered! Final Score: ${score}`;
+    ui.overlayVictory.classList.remove("hidden");
+  }
+});
+
+document.getElementById("btn-retry").addEventListener("click", () => {
+  hideAllOverlays();
+  loadLevel(currentLevelIndex, true);
+  gameState = STATE.PLAYING;
+});
+
+document.getElementById("btn-go-menu").addEventListener("click", showMenu);
+document.getElementById("btn-play-again").addEventListener("click", () => {
+  hideAllOverlays();
+  ui.hud.classList.remove("hidden");
+  loadLevel(0, false);
+  gameState = STATE.PLAYING;
+});
+document.getElementById("btn-victory-menu").addEventListener("click", showMenu);
 
 document.getElementById("btn-instructions").addEventListener("click", () => {
   ui.overlayInstructions.classList.remove("hidden");
@@ -590,15 +700,17 @@ function update(dt) {
 
 function render() {
   ctx.clearRect(0, 0, W, H);
-  drawMenuBackdrop(worldTime);
-  if (gameState !== STATE.MENU) {
-    drawPlatforms();
-    drawPortal();
-    drawCollectibles();
-    drawEnemies();
-    drawPlayer();
-    drawParticles();
+  if (gameState === STATE.MENU) {
+    drawMenuBackdrop(worldTime);
+    return;
   }
+  drawLevelBackdrop(worldTime);
+  drawPlatforms();
+  drawPortal();
+  drawCollectibles();
+  drawEnemies();
+  drawPlayer();
+  drawParticles();
 }
 
 function gameLoop(timestamp) {
