@@ -130,6 +130,52 @@ function damagePlayer(amount = 1) {
   }
 }
 
+sfx.bounce = () => playTone(260, 0.18, "sine", 0.1, 380);
+
+// Phase 8: Bouncy mushrooms
+let activeMushrooms = [];
+level2.mushrooms = [
+  { x: 245, y: GROUND_Y - 22, w: 42, h: 22, bounce: 760, squash: 0 },
+  { x: 675, y: GROUND_Y - 22, w: 42, h: 22, bounce: 760, squash: 0 },
+];
+
+function updateMushrooms(dt) {
+  for (const m of activeMushrooms) {
+    if (m.squash > 0) m.squash = Math.max(0, m.squash - dt * 5);
+    if (rectsOverlap(player, m) && player.vy > 0) {
+      player.vy = -m.bounce;
+      player.onGround = false;
+      player.squashX = 0.72;
+      player.squashY = 1.32;
+      m.squash = 1;
+      sfx.bounce();
+      spawnParticles(m.x + m.w / 2, m.y, "#f472b6", 12, 140);
+    }
+  }
+}
+
+function drawMushrooms() {
+  for (const m of activeMushrooms) {
+    const sy = 1 - m.squash * 0.35;
+    const sx = 1 + m.squash * 0.25;
+    ctx.save();
+    ctx.translate(m.x + m.w / 2, m.y + m.h);
+    ctx.scale(sx, sy);
+    ctx.fillStyle = "#fef3c7";
+    ctx.fillRect(-8, -12, 16, 12);
+    ctx.fillStyle = "#ec4899";
+    ctx.beginPath();
+    ctx.ellipse(0, -12, 22, 11, 0, Math.PI, 0, false);
+    ctx.fill();
+    ctx.fillStyle = "#fbcfe8";
+    ctx.beginPath();
+    ctx.arc(-8, -16, 3, 0, Math.PI * 2);
+    ctx.arc(6, -15, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function updateEnemies(dt) {
   for (const e of activeEnemies) {
     if (!e.alive) continue;
@@ -262,6 +308,7 @@ function loadLevel(idx, keepScore = false) {
   activePlatforms = lvl.platforms.map((p) => ({ ...p }));
   activeCollectibles = lvl.collectibles;
   activeEnemies = (lvl.enemies || []).map((e) => ({ ...e, alive: true }));
+  activeMushrooms = (lvl.mushrooms || []).map((m) => ({ ...m, squash: 0 }));
   activePortal = lvl.portal;
   totalIngredients = activeCollectibles.length;
   particles = [];
@@ -722,6 +769,7 @@ function update(dt) {
   updateParticles(dt);
   if (gameState === STATE.PLAYING) {
     updatePlatforms(dt);
+    updateMushrooms(dt);
     updatePlayer(dt);
     updateEnemies(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
@@ -743,6 +791,7 @@ function render() {
   }
   drawLevelBackdrop(worldTime);
   drawPlatforms();
+  drawMushrooms();
   drawPortal();
   drawCollectibles();
   drawEnemies();
