@@ -131,11 +131,11 @@ function drawFloatingTexts() {
   ctx.restore();
 }
 
-// Phase 8: Ingredient inventory system
-let inventory = { herb: 0, star: 0, crystal: 0 };
+// Phase 8 & 13: Ingredient inventory system (with rare crystals)
+let inventory = { herb: 0, star: 0, crystal: 0, rareCrystal: 0 };
 
 function resetInventory() {
-  inventory = { herb: 0, star: 0, crystal: 0 };
+  inventory = { herb: 0, star: 0, crystal: 0, rareCrystal: 0 };
 }
 
 function drawParticles() {
@@ -462,14 +462,20 @@ function updatePlayer(dt) {
     if (rectsOverlap(player, box)) {
       c.collected = true;
       collectedCount++;
-      const kindKey = c.kind === "star" ? "star" : c.kind === "crystal" ? "crystal" : "herb";
+      const kindKey =
+        c.kind === "rare_crystal" ? "rareCrystal" :
+        c.kind === "star" ? "star" :
+        c.kind === "crystal" ? "crystal" : "herb";
       inventory[kindKey] = (inventory[kindKey] || 0) + 1;
-      const pts = c.kind === "crystal" ? 200 : c.kind === "star" ? 250 : 100;
+      const pts = c.kind === "rare_crystal" ? 500 : c.kind === "crystal" ? 200 : c.kind === "star" ? 250 : 100;
       score += pts;
       sfx.collect();
-      const burstColor = c.kind === "crystal" ? "#a78bfa" : c.kind === "star" ? "#fde047" : "#34d399";
-      spawnParticles(c.x, bobY, burstColor, 14, 150);
-      spawnFloatingText(c.x, bobY - 12, `+${pts}`, burstColor);
+      const burstColor =
+        c.kind === "rare_crystal" ? "#38bdf8" :
+        c.kind === "crystal" ? "#a78bfa" :
+        c.kind === "star" ? "#fde047" : "#34d399";
+      spawnParticles(c.x, bobY, burstColor, c.kind === "rare_crystal" ? 20 : 14, c.kind === "rare_crystal" ? 190 : 150);
+      spawnFloatingText(c.x, bobY - 12, c.kind === "rare_crystal" ? `RARE +${pts}!` : `+${pts}`, burstColor);
       updateHud();
     }
   }
@@ -651,7 +657,23 @@ function drawCollectibles() {
     const bobY = c.y + Math.sin(worldTime * 4 + c.x * 0.02) * 5;
     ctx.save();
     ctx.translate(c.x, bobY);
-    if (c.kind === "crystal") {
+    if (c.kind === "rare_crystal") {
+      ctx.rotate(worldTime * 2.2);
+      ctx.fillStyle = "#38bdf8";
+      ctx.shadowColor = "#e879f9";
+      ctx.shadowBlur = 20;
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#f5d0fe";
+      ctx.beginPath();
+      ctx.arc(0, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (c.kind === "crystal") {
       ctx.rotate(Math.sin(worldTime * 3 + c.x) * 0.25);
       ctx.fillStyle = "#c084fc";
       ctx.shadowColor = "#a855f7";
@@ -839,8 +861,9 @@ const level3 = {
   ],
   collectibles: [
     { x: 220, y: 350, collected: false, kind: "crystal" },
-    { x: 410, y: 275, collected: false, kind: "crystal" },
+    { x: 410, y: 275, collected: false, kind: "rare_crystal" },
     { x: 600, y: 210, collected: false, kind: "star" },
+    { x: 780, y: 295, collected: false, kind: "rare_crystal" },
   ],
   enemies: [],
   portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
