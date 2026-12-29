@@ -203,6 +203,41 @@ function damagePlayer(amount = 1) {
   }
 }
 
+// Phase 17: Wizard enemies & magical projectiles
+let activeProjectiles = [];
+function updateProjectiles(dt) {
+  for (let i = activeProjectiles.length - 1; i >= 0; i--) {
+    const pr = activeProjectiles[i];
+    pr.x += pr.vx * dt;
+    pr.y += pr.vy * dt;
+    pr.life -= dt;
+    if (rectsOverlap(player, { x: pr.x - 6, y: pr.y - 6, w: 12, h: 12 })) {
+      damagePlayer(1);
+      spawnParticles(pr.x, pr.y, "#e879f9", 10, 140);
+      activeProjectiles.splice(i, 1);
+      continue;
+    }
+    if (pr.life <= 0 || pr.x < 0 || pr.x > W) activeProjectiles.splice(i, 1);
+  }
+}
+
+function drawProjectiles() {
+  for (const pr of activeProjectiles) {
+    ctx.save();
+    ctx.shadowColor = "#e879f9";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#d946ef";
+    ctx.beginPath();
+    ctx.arc(pr.x, pr.y, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fae8ff";
+    ctx.beginPath();
+    ctx.arc(pr.x, pr.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function updateEnemies(dt) {
   for (const e of activeEnemies) {
     if (!e.alive) continue;
@@ -217,6 +252,20 @@ function updateEnemies(dt) {
 
     if (e.kind === "wisp") {
       e.y = e.baseY + Math.sin(worldTime * 4 + e.x * 0.03) * 18;
+    }
+    if (e.kind === "wizard") {
+      e.castTimer = (e.castTimer || 0) + dt;
+      if (e.castTimer >= 2.2) {
+        e.castTimer = 0;
+        const dir = player.x < e.x ? -1 : 1;
+        activeProjectiles.push({
+          x: e.x + e.w / 2,
+          y: e.y + 16,
+          vx: dir * 210,
+          vy: 0,
+          life: 3.5,
+        });
+      }
     }
     if (rectsOverlap(player, e)) {
       const fallingOnto = player.vy > 0 && player.y + player.h - player.vy * dt <= e.y + 14;
@@ -464,16 +513,16 @@ function updatePlayer(dt) {
       collectedCount++;
       const kindKey =
         c.kind === "rare_crystal" ? "rareCrystal" :
-        c.kind === "star" ? "star" :
-        c.kind === "crystal" ? "crystal" : "herb";
+          c.kind === "star" ? "star" :
+            c.kind === "crystal" ? "crystal" : "herb";
       inventory[kindKey] = (inventory[kindKey] || 0) + 1;
       const pts = c.kind === "rare_crystal" ? 500 : c.kind === "crystal" ? 200 : c.kind === "star" ? 250 : 100;
       score += pts;
       sfx.collect();
       const burstColor =
         c.kind === "rare_crystal" ? "#38bdf8" :
-        c.kind === "crystal" ? "#a78bfa" :
-        c.kind === "star" ? "#fde047" : "#34d399";
+          c.kind === "crystal" ? "#a78bfa" :
+            c.kind === "star" ? "#fde047" : "#34d399";
       spawnParticles(c.x, bobY, burstColor, c.kind === "rare_crystal" ? 20 : 14, c.kind === "rare_crystal" ? 190 : 150);
       spawnFloatingText(c.x, bobY - 12, c.kind === "rare_crystal" ? `RARE +${pts}!` : `+${pts}`, burstColor);
       updateHud();
@@ -925,7 +974,10 @@ const level4 = {
     { x: 600, y: 225, collected: false, kind: "rare_crystal" },
     { x: 780, y: 300, collected: false, kind: "star" },
   ],
-  enemies: [],
+  enemies: [
+    { x: 420, y: GROUND_Y - 44, w: 30, h: 44, vx: 55, minX: 300, maxX: 540, alive: true, kind: "wizard", castTimer: 0.6 },
+    { x: 700, y: GROUND_Y - 44, w: 30, h: 44, vx: -60, minX: 580, maxX: 820, alive: true, kind: "wizard", castTimer: 1.4 },
+  ],
   portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
 };
 
@@ -1102,6 +1154,7 @@ function update(dt) {
     updateFallingRocks(dt);
     updateSwitches();
     updateEnemies(dt);
+    updateProjectiles(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
       const deliveryBonus = 500;
       score += deliveryBonus;
@@ -1135,6 +1188,7 @@ function render() {
     drawPortal();
     drawCollectibles();
     drawEnemies();
+    drawProjectiles();
     drawPlayer();
     drawParticles();
     drawFloatingTexts();
