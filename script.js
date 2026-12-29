@@ -981,7 +981,63 @@ const level4 = {
   portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
 };
 
-const LEVELS = [level1, level2, level3, level4];
+// Phase 21: Final Environment – Obsidian Spire (Level 5)
+function drawSpireBackdrop(t) {
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#190714");
+  grad.addColorStop(0.5, "#3b0a22");
+  grad.addColorStop(1, "#6b1d0d");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Distant volcanic peaks & arcane spires
+  ctx.fillStyle = "#1f0912";
+  for (let i = 0; i < 6; i++) {
+    const sx = i * 180 - 20;
+    const sh = 140 + (i % 3) * 45;
+    ctx.beginPath();
+    ctx.moveTo(sx, GROUND_Y);
+    ctx.lineTo(sx + 80, GROUND_Y - sh);
+    ctx.lineTo(sx + 160, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Rising glowing embers
+  for (let i = 0; i < 36; i++) {
+    const ex = (i * 113 + Math.sin(t * 2 + i) * 24 + W) % W;
+    const ey = (H - ((t * (35 + (i % 5) * 14) + i * 47) % H));
+    const a = 0.35 + 0.55 * Math.sin(t * 4 + i);
+    ctx.fillStyle = i % 2 === 0
+      ? `rgba(251, 146, 60, ${a.toFixed(2)})`
+      : `rgba(253, 224, 71, ${a.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(ex, ey, (i % 2) + 1.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+const level5 = {
+  name: "Obsidian Spire",
+  theme: "spire",
+  spawn: { x: 55, y: GROUND_Y - 46 },
+  platforms: [
+    { x: 0, y: GROUND_Y, w: W, h: 64, type: "ground" },
+    { x: 160, y: 380, w: 120, h: 20, type: "solid" },
+    { x: 360, y: 310, w: 120, h: 20, type: "solid" },
+    { x: 560, y: 265, w: 120, h: 20, type: "solid" },
+    { x: 740, y: 335, w: 120, h: 20, type: "solid" },
+  ],
+  collectibles: [
+    { x: 220, y: 340, collected: false, kind: "rare_crystal" },
+    { x: 420, y: 270, collected: false, kind: "star" },
+    { x: 620, y: 225, collected: false, kind: "rare_crystal" },
+  ],
+  enemies: [],
+  portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
+};
+
+const LEVELS = [level1, level2, level3, level4, level5];
 
 function loadLevel(idx, keepScore = false) {
   currentLevelIndex = Math.max(0, Math.min(idx, LEVELS.length - 1));
@@ -1234,6 +1290,7 @@ function getLevelReward(idx) {
 
 function drawLevelBackdrop(t) {
   const theme = LEVELS[currentLevelIndex]?.theme;
+  if (theme === "spire") return drawSpireBackdrop(t);
   if (theme === "castle") return drawCastleBackdrop(t);
   if (theme === "cave") return drawCaveBackdrop(t);
   if (theme === "forest") return drawForestBackdrop(t);
