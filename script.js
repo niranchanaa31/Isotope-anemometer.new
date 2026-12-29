@@ -813,6 +813,49 @@ document.getElementById("btn-close-instructions").addEventListener("click", () =
   ui.overlayInstructions.classList.add("hidden");
 });
 
+function togglePause() {
+  if (gameState === STATE.PLAYING) {
+    gameState = STATE.PAUSED;
+    ui.overlayPause.classList.remove("hidden");
+  } else if (gameState === STATE.PAUSED) {
+    gameState = STATE.PLAYING;
+    ui.overlayPause.classList.add("hidden");
+  }
+}
+
+document.getElementById("btn-pause").addEventListener("click", togglePause);
+document.getElementById("btn-resume").addEventListener("click", togglePause);
+document.getElementById("btn-restart-level").addEventListener("click", () => {
+  hideAllOverlays();
+  loadLevel(currentLevelIndex, true);
+  gameState = STATE.PLAYING;
+});
+document.getElementById("btn-quit-menu").addEventListener("click", showMenu);
+document.getElementById("btn-retry").addEventListener("click", () => {
+  hideAllOverlays();
+  loadLevel(currentLevelIndex, true);
+  gameState = STATE.PLAYING;
+});
+document.getElementById("btn-go-menu").addEventListener("click", showMenu);
+document.getElementById("btn-play-again").addEventListener("click", () => {
+  hideAllOverlays();
+  ui.hud.classList.remove("hidden");
+  resetInventory();
+  levelScores = [];
+  player.transformed = false;
+  loadLevel(0, false);
+  gameState = STATE.PLAYING;
+});
+document.getElementById("btn-victory-menu").addEventListener("click", showMenu);
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyP" || e.code === "Escape") {
+    if (gameState === STATE.PLAYING || gameState === STATE.PAUSED) togglePause();
+  } else if (e.code === "KeyR" && gameState === STATE.PLAYING) {
+    loadLevel(currentLevelIndex, true);
+  }
+});
+
 // Animated sky backdrop for the menu canvas
 // Phase 6: Magical Forest Environment (Level 2)
 let currentLevelIndex = 0;
@@ -1490,7 +1533,10 @@ function update(dt) {
       spawnFloatingText(activePortal.x + 25, activePortal.y - 16, `+${deliveryBonus}`, "#fde047");
       if (currentLevelIndex === LEVELS.length - 1) {
         gameState = STATE.VICTORY;
-        ui.victoryStats.textContent = `All 5 potions delivered! Final Score: ${score} (incl. +${deliveryBonus} grand delivery reward)`;
+        const totalItems = (inventory.herb || 0) + (inventory.star || 0) + (inventory.crystal || 0) + (inventory.rareCrystal || 0) + (inventory.ultimatePotion || 0);
+        ui.victoryStats.textContent =
+          `All 5 Realms Cleared! Final Score: ${score} (+${deliveryBonus} grand reward) | Items: ${totalItems} ` +
+          `(Herbs: ${inventory.herb || 0}, Stars: ${inventory.star || 0}, Crystals: ${inventory.crystal || 0}, Rare: ${inventory.rareCrystal || 0}, Ultimate: ${inventory.ultimatePotion || 0})`;
         ui.overlayVictory.classList.remove("hidden");
       } else {
         gameState = STATE.LEVEL_COMPLETE;
