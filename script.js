@@ -509,19 +509,26 @@ function updatePlayer(dt) {
       c.collected = true;
       collectedCount++;
       const kindKey =
+        c.kind === "ultimate_potion" ? "ultimatePotion" :
         c.kind === "rare_crystal" ? "rareCrystal" :
           c.kind === "star" ? "star" :
             c.kind === "crystal" ? "crystal" : "herb";
       inventory[kindKey] = (inventory[kindKey] || 0) + 1;
-      const pts = c.kind === "rare_crystal" ? 500 : c.kind === "crystal" ? 200 : c.kind === "star" ? 250 : 100;
+      const pts = c.kind === "ultimate_potion" ? 1500 : c.kind === "rare_crystal" ? 500 : c.kind === "crystal" ? 200 : c.kind === "star" ? 250 : 100;
       score += pts;
-      sfx.collect();
+      if (c.kind === "ultimate_potion") {
+        player.transformed = true;
+        sfx.portal();
+      } else {
+        sfx.collect();
+      }
       const burstColor =
+        c.kind === "ultimate_potion" ? "#fde047" :
         c.kind === "rare_crystal" ? "#38bdf8" :
           c.kind === "crystal" ? "#a78bfa" :
             c.kind === "star" ? "#fde047" : "#34d399";
-      spawnParticles(c.x, bobY, burstColor, c.kind === "rare_crystal" ? 20 : 14, c.kind === "rare_crystal" ? 190 : 150);
-      spawnFloatingText(c.x, bobY - 12, c.kind === "rare_crystal" ? `RARE +${pts}!` : `+${pts}`, burstColor);
+      spawnParticles(c.x, bobY, burstColor, c.kind === "ultimate_potion" ? 28 : c.kind === "rare_crystal" ? 20 : 14, c.kind === "ultimate_potion" ? 220 : c.kind === "rare_crystal" ? 190 : 150);
+      spawnFloatingText(c.x, bobY - 12, c.kind === "ultimate_potion" ? `ULTIMATE +${pts}!` : c.kind === "rare_crystal" ? `RARE +${pts}!` : `+${pts}`, burstColor);
       updateHud();
     }
   }
@@ -546,6 +553,18 @@ function drawPlayer() {
   const by = player.y + player.h;
   ctx.translate(cx, by);
   ctx.scale(player.facing * player.squashX, player.squashY);
+
+  // Magical transformation aura after collecting the Ultimate Potion
+  if (player.transformed) {
+    ctx.save();
+    ctx.shadowColor = "#fde047";
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = "rgba(253, 224, 71, 0.28)";
+    ctx.beginPath();
+    ctx.arc(0, -24, 28 + Math.sin(worldTime * 8) * 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
 
   // Legs (animated)
   const swing = player.onGround ? Math.sin(player.walkCycle) * 5 : 4;
@@ -703,7 +722,20 @@ function drawCollectibles() {
     const bobY = c.y + Math.sin(worldTime * 4 + c.x * 0.02) * 5;
     ctx.save();
     ctx.translate(c.x, bobY);
-    if (c.kind === "rare_crystal") {
+    if (c.kind === "ultimate_potion") {
+      ctx.fillStyle = "#fde047";
+      ctx.shadowColor = "#f59e0b";
+      ctx.shadowBlur = 24;
+      ctx.beginPath();
+      ctx.arc(0, 2, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#78350f";
+      ctx.fillRect(-4, -14, 8, 6);
+      ctx.fillStyle = "#fef9c3";
+      ctx.beginPath();
+      ctx.arc(-4, -2, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (c.kind === "rare_crystal") {
       ctx.rotate(worldTime * 2.2);
       ctx.fillStyle = "#38bdf8";
       ctx.shadowColor = "#e879f9";
@@ -1028,7 +1060,7 @@ const level5 = {
   collectibles: [
     { x: 220, y: 340, collected: false, kind: "rare_crystal" },
     { x: 420, y: 270, collected: false, kind: "star" },
-    { x: 620, y: 225, collected: false, kind: "rare_crystal" },
+    { x: 620, y: 225, collected: false, kind: "ultimate_potion" },
   ],
   enemies: [],
   portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
