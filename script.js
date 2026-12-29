@@ -594,6 +594,31 @@ function updateHud() {
   ui.hudScore.textContent = `✨ ${score}`;
 }
 
+// Phase 9: Moving platforms & riding physics
+function updatePlatforms(dt) {
+  for (const p of activePlatforms) {
+    if (p.type === "moving") {
+      const prevX = p.x;
+      const prevY = p.y;
+      if (p.axis === "x") {
+        p.x = p.originX + Math.sin(worldTime * p.speed + (p.phase || 0)) * p.range;
+      } else if (p.axis === "y") {
+        p.y = p.originY + Math.sin(worldTime * p.speed + (p.phase || 0)) * p.range;
+      }
+      p.dx = p.x - prevX;
+      p.dy = p.y - prevY;
+      const standingOn =
+        Math.abs(player.y + player.h - prevY) < 6 &&
+        player.x + player.w > prevX &&
+        player.x < prevX + p.w;
+      if (standingOn) {
+        player.x += p.dx;
+        player.y += p.dy;
+      }
+    }
+  }
+}
+
 function drawPlatforms() {
   for (const p of activePlatforms) {
     if (p.type === "ground") {
@@ -601,6 +626,13 @@ function drawPlatforms() {
       ctx.fillRect(p.x, p.y, p.w, p.h);
       ctx.fillStyle = "#4ade80";
       ctx.fillRect(p.x, p.y, p.w, 8);
+    } else if (p.type === "moving") {
+      ctx.fillStyle = "#6d28d9";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#c4b5fd";
+      ctx.fillRect(p.x, p.y, p.w, 5);
+      ctx.strokeStyle = "#fde68a";
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
     } else {
       ctx.fillStyle = "#5c3d2e";
       ctx.fillRect(p.x, p.y, p.w, p.h);
@@ -724,13 +756,14 @@ const level2 = {
   platforms: [
     { x: 0, y: GROUND_Y, w: W, h: 64, type: "ground" },
     { x: 180, y: 380, w: 130, h: 20, type: "solid" },
-    { x: 400, y: 325, w: 130, h: 20, type: "solid" },
-    { x: 640, y: 365, w: 130, h: 20, type: "solid" },
+    { x: 350, y: 325, originX: 350, originY: 325, w: 110, h: 18, type: "moving", axis: "x", range: 65, speed: 1.7 },
+    { x: 640, y: 365, originX: 640, originY: 365, w: 110, h: 18, type: "moving", axis: "y", range: 55, speed: 1.9 },
   ],
   collectibles: [
     { x: 245, y: 340, collected: false, kind: "herb" },
     { x: 465, y: 285, collected: false, kind: "star" },
     { x: 705, y: 325, collected: false, kind: "crystal" },
+    { x: 695, y: 190, collected: false, kind: "star" }, // Hidden high collectible
   ],
   enemies: [
     { x: 320, y: 290, w: 28, h: 28, vx: 70, minX: 220, maxX: 520, alive: true, kind: "wisp", baseY: 290 },
@@ -801,6 +834,7 @@ function update(dt) {
   updateParticles(dt);
   updateFloatingTexts(dt);
   if (gameState === STATE.PLAYING) {
+    updatePlatforms(dt);
     updatePlayer(dt);
     updateObstacles(dt);
     updateEnemies(dt);
