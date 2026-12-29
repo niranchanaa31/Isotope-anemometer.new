@@ -79,6 +79,46 @@ function updateFloatingTexts(dt) {
     if (ft.life <= 0) floatingTexts.splice(i, 1);
   }
 }
+// Phase 4: Basic spike obstacles & damage feedback
+let shakeTimer = 0;
+let hitFlashTimer = 0;
+let activeObstacles = [
+  { x: 300, y: GROUND_Y - 18, w: 36, h: 18, kind: "spikes" },
+  { x: 690, y: GROUND_Y - 18, w: 36, h: 18, kind: "spikes" },
+];
+
+function updateObstacles(dt) {
+  if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+  if (hitFlashTimer > 0) hitFlashTimer = Math.max(0, hitFlashTimer - dt);
+  for (const ob of activeObstacles) {
+    if (rectsOverlap(player, ob)) {
+      damagePlayer(1);
+    }
+  }
+}
+
+function drawObstacles() {
+  for (const ob of activeObstacles) {
+    ctx.save();
+    const count = 3;
+    const sw = ob.w / count;
+    for (let i = 0; i < count; i++) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.beginPath();
+      ctx.moveTo(ob.x + i * sw, ob.y + ob.h);
+      ctx.lineTo(ob.x + i * sw + sw / 2, ob.y);
+      ctx.lineTo(ob.x + (i + 1) * sw, ob.y + ob.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#f43f5e";
+      ctx.beginPath();
+      ctx.arc(ob.x + i * sw + sw / 2, ob.y + 3, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
 function drawFloatingTexts() {
   ctx.save();
   ctx.font = "bold 14px 'Segoe UI', sans-serif";
@@ -143,8 +183,11 @@ function damagePlayer(amount = 1) {
   hearts = Math.max(0, hearts - amount);
   player.invulnTimer = 1.3;
   player.vy = -300;
+  shakeTimer = 0.25;
+  hitFlashTimer = 0.2;
   sfx.hurt();
   spawnParticles(player.x + player.w / 2, player.y + player.h / 2, "#fb7185", 12, 160);
+  spawnFloatingText(player.x + player.w / 2, player.y - 10, `-${amount} ❤️`, "#fb7185");
   updateHud();
   if (hearts <= 0) {
     gameState = STATE.GAME_OVER;
@@ -620,6 +663,7 @@ function update(dt) {
   updateFloatingTexts(dt);
   if (gameState === STATE.PLAYING) {
     updatePlayer(dt);
+    updateObstacles(dt);
     updateEnemies(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
       sfx.portal();
@@ -634,15 +678,26 @@ function update(dt) {
 
 function render() {
   ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (shakeTimer > 0) {
+    const mag = 5 * (shakeTimer / 0.25);
+    ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+  }
   drawMenuBackdrop(worldTime);
   if (gameState !== STATE.MENU) {
     drawPlatforms();
+    drawObstacles();
     drawPortal();
     drawCollectibles();
     drawEnemies();
     drawPlayer();
     drawParticles();
     drawFloatingTexts();
+  }
+  ctx.restore();
+  if (hitFlashTimer > 0) {
+    ctx.fillStyle = `rgba(244, 63, 94, ${(hitFlashTimer / 0.2) * 0.28})`;
+    ctx.fillRect(0, 0, W, H);
   }
 }
 
