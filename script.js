@@ -999,6 +999,7 @@ function loadLevel(idx, keepScore = false) {
   floatingTexts = [];
   initFallingRocksForLevel(lvl);
   initSwitchesForLevel(lvl);
+  initCastleDoors(lvl);
   resetPlayer(lvl.spawn ? lvl.spawn.x : 80, lvl.spawn ? lvl.spawn.y : GROUND_Y - 46);
   updateHud();
 }
@@ -1103,6 +1104,79 @@ function drawFallingRocks() {
 // Phase 15: Per-level score comparison tracker
 let levelScores = [];
 
+// Phase 18: Magical locked doors & castle keys
+let activeKeys = [];
+let activeDoors = [];
+let hasCastleKey = false;
+
+function initCastleDoors(lvl) {
+  hasCastleKey = false;
+  if (lvl.theme !== "castle") {
+    activeKeys = [];
+    activeDoors = [];
+    return;
+  }
+  activeKeys = [{ x: 595, y: 225, w: 22, h: 22, collected: false }];
+  activeDoors = [{ x: 825, y: GROUND_Y - 88, w: 24, h: 88, open: false }];
+}
+
+function updateKeysAndDoors() {
+  for (const k of activeKeys) {
+    if (!k.collected && rectsOverlap(player, k)) {
+      k.collected = true;
+      hasCastleKey = true;
+      sfx.collect();
+      spawnParticles(k.x + 11, k.y + 11, "#fde047", 16, 150);
+      spawnFloatingText(k.x + 11, k.y - 10, "KEY FOUND!", "#fde047");
+    }
+  }
+  for (const d of activeDoors) {
+    if (d.open) continue;
+    if (rectsOverlap(player, d)) {
+      if (hasCastleKey) {
+        d.open = true;
+        sfx.portal();
+        spawnParticles(d.x + 12, d.y + 44, "#a855f7", 20, 170);
+        spawnFloatingText(d.x + 12, d.y - 10, "DOOR UNLOCKED!", "#e9d5ff");
+      } else if (player.x < d.x) {
+        player.x = d.x - player.w;
+      }
+    }
+  }
+}
+
+function drawKeysAndDoors() {
+  for (const k of activeKeys) {
+    if (k.collected) continue;
+    const bob = Math.sin(worldTime * 4) * 4;
+    ctx.save();
+    ctx.translate(k.x + 11, k.y + 11 + bob);
+    ctx.fillStyle = "#fde047";
+    ctx.shadowColor = "#facc15";
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(-4, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(0, -2, 11, 4);
+    ctx.fillRect(7, 2, 3, 4);
+    ctx.restore();
+  }
+  for (const d of activeDoors) {
+    if (d.open) continue;
+    ctx.save();
+    ctx.fillStyle = "#4c1d95";
+    ctx.fillRect(d.x, d.y, d.w, d.h);
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(d.x, d.y, d.w, d.h);
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.arc(d.x + d.w / 2, d.y + d.h / 2, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawLevelBackdrop(t) {
   const theme = LEVELS[currentLevelIndex]?.theme;
   if (theme === "castle") return drawCastleBackdrop(t);
@@ -1153,6 +1227,7 @@ function update(dt) {
     updateObstacles(dt);
     updateFallingRocks(dt);
     updateSwitches();
+    updateKeysAndDoors();
     updateEnemies(dt);
     updateProjectiles(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
@@ -1184,6 +1259,7 @@ function render() {
     drawPlatforms();
     drawObstacles();
     drawSwitches();
+    drawKeysAndDoors();
     drawFallingRocks();
     drawPortal();
     drawCollectibles();
