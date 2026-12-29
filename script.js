@@ -560,6 +560,35 @@ function updateHud() {
   ui.hudScore.textContent = `✨ ${score}`;
 }
 
+// Phase 7: Moving platforms update & riding support
+function updatePlatforms(dt) {
+  for (const p of activePlatforms) {
+    if (p.type === "moving") {
+      const prevX = p.x;
+      const prevY = p.y;
+      if (p.axis === "x") {
+        p.x = p.originX + Math.sin(worldTime * p.speed + (p.phase || 0)) * p.range;
+      } else if (p.axis === "y") {
+        p.y = p.originY + Math.sin(worldTime * p.speed + (p.phase || 0)) * p.range;
+      }
+      p.dx = p.x - prevX;
+      p.dy = p.y - prevY;
+      // Carry player when standing on moving platform
+      const standingOn =
+        Math.abs(player.y + player.h - prevY) < 6 &&
+        player.x + player.w > prevX &&
+        player.x < prevX + p.w;
+      if (standingOn) {
+        player.x += p.dx;
+        player.y += p.dy;
+      }
+    }
+  }
+}
+
+const level2MovingTest = { x: 350, y: 365, originX: 350, originY: 365, w: 110, h: 18, type: "moving", axis: "x", range: 70, speed: 1.8 };
+level2.platforms.push(level2MovingTest);
+
 function drawPlatforms() {
   for (const p of activePlatforms) {
     if (p.type === "ground") {
@@ -567,6 +596,13 @@ function drawPlatforms() {
       ctx.fillRect(p.x, p.y, p.w, p.h);
       ctx.fillStyle = "#4ade80";
       ctx.fillRect(p.x, p.y, p.w, 8);
+    } else if (p.type === "moving") {
+      ctx.fillStyle = "#6d28d9";
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = "#c4b5fd";
+      ctx.fillRect(p.x, p.y, p.w, 5);
+      ctx.strokeStyle = "#fde68a";
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
     } else {
       ctx.fillStyle = "#5c3d2e";
       ctx.fillRect(p.x, p.y, p.w, p.h);
@@ -685,13 +721,14 @@ function update(dt) {
   worldTime += dt;
   updateParticles(dt);
   if (gameState === STATE.PLAYING) {
+    updatePlatforms(dt);
     updatePlayer(dt);
     updateEnemies(dt);
     if (activePortal && rectsOverlap(player, activePortal)) {
       sfx.portal();
       spawnParticles(activePortal.x + 25, activePortal.y + 38, "#c084fc", 22, 200);
       gameState = STATE.LEVEL_COMPLETE;
-      ui.lcTitle.textContent = `Level 1 Cleared!`;
+      ui.lcTitle.textContent = `Level ${currentLevelIndex + 1} Cleared!`;
       ui.lcStats.textContent = `Score: ${score} | Ingredients: ${collectedCount}/${totalIngredients}`;
       ui.overlayLevelComplete.classList.remove("hidden");
     }
