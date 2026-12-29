@@ -630,6 +630,98 @@ document.getElementById("btn-close-instructions").addEventListener("click", () =
 });
 
 // Animated sky backdrop for the menu canvas
+// Phase 6: Magical Forest Environment (Level 2)
+let currentLevelIndex = 0;
+
+function drawForestBackdrop(t) {
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "#0b241d");
+  grad.addColorStop(0.55, "#153d30");
+  grad.addColorStop(1, "#0d261f");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Far swaying trees & glowing canopies
+  for (let i = 0; i < 12; i++) {
+    const sway = Math.sin(t * 0.9 + i) * 3;
+    const tx = i * 92 + sway;
+    ctx.fillStyle = i % 2 === 0 ? "#0f2e24" : "#12362a";
+    ctx.fillRect(tx, 70, 26, H - 70);
+    ctx.fillStyle = "rgba(52, 211, 153, 0.1)";
+    ctx.beginPath();
+    ctx.arc(tx + 13, 120 + (i % 3) * 30, 62, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Decorative mossy ferns along the floor
+  ctx.fillStyle = "#166534";
+  for (let i = 0; i < 14; i++) {
+    const fx = i * 74 + 12;
+    const fh = 16 + (i % 3) * 6;
+    ctx.beginPath();
+    ctx.moveTo(fx, GROUND_Y);
+    ctx.lineTo(fx + 8 + Math.sin(t * 2 + i) * 3, GROUND_Y - fh);
+    ctx.lineTo(fx + 16, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Floating animated fireflies
+  for (let i = 0; i < 24; i++) {
+    const fx = (i * 137 + t * (10 + (i % 4) * 5)) % W;
+    const fy = 80 + ((i * 73) % (H - 160)) + Math.sin(t * 2 + i) * 14;
+    const a = 0.35 + 0.55 * Math.sin(t * 3 + i * 1.3);
+    ctx.fillStyle = `rgba(190, 242, 100, ${a.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(fx, fy, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+const level2 = {
+  name: "Bramblewood Forest",
+  theme: "forest",
+  spawn: { x: 55, y: GROUND_Y - 46 },
+  platforms: [
+    { x: 0, y: GROUND_Y, w: W, h: 64, type: "ground" },
+    { x: 180, y: 380, w: 130, h: 20, type: "solid" },
+    { x: 400, y: 325, w: 130, h: 20, type: "solid" },
+    { x: 640, y: 365, w: 130, h: 20, type: "solid" },
+  ],
+  collectibles: [
+    { x: 245, y: 340, collected: false, kind: "herb" },
+    { x: 465, y: 285, collected: false, kind: "star" },
+    { x: 705, y: 325, collected: false, kind: "herb" },
+  ],
+  enemies: [],
+  portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
+};
+
+const LEVELS = [level1, level2];
+
+function loadLevel(idx, keepScore = false) {
+  currentLevelIndex = Math.max(0, Math.min(idx, LEVELS.length - 1));
+  const lvl = LEVELS[currentLevelIndex];
+  if (!keepScore) score = 0;
+  hearts = MAX_HEARTS;
+  collectedCount = 0;
+  lvl.collectibles.forEach((c) => (c.collected = false));
+  activePlatforms = lvl.platforms.map((p) => ({ ...p }));
+  activeCollectibles = lvl.collectibles;
+  activeEnemies = (lvl.enemies || []).map((e) => ({ ...e, alive: true }));
+  activePortal = lvl.portal;
+  totalIngredients = activeCollectibles.length;
+  particles = [];
+  floatingTexts = [];
+  resetPlayer(lvl.spawn ? lvl.spawn.x : 80, lvl.spawn ? lvl.spawn.y : GROUND_Y - 46);
+  updateHud();
+}
+
+function drawLevelBackdrop(t) {
+  if (LEVELS[currentLevelIndex]?.theme === "forest") return drawForestBackdrop(t);
+  return drawMenuBackdrop(t);
+}
+
 function drawMenuBackdrop(t) {
   const grad = ctx.createLinearGradient(0, 0, 0, H);
   grad.addColorStop(0, "#1d1140");
@@ -679,6 +771,7 @@ function update(dt) {
       spawnFloatingText(activePortal.x + 25, activePortal.y - 16, `+${deliveryBonus}`, "#fde047");
       gameState = STATE.LEVEL_COMPLETE;
       ui.lcTitle.textContent = `Level 1 Cleared!`;
+      ui.lcStats.textContent = `Score: ${score} | Ingredients: ${collectedCount}/${totalIngredients}`;
       ui.lcStats.textContent = `Final Score: ${score} (incl. +${deliveryBonus} delivery bonus) | Potions: ${collectedCount}/${totalIngredients}`;
       ui.overlayLevelComplete.classList.remove("hidden");
     }
@@ -694,6 +787,7 @@ function render() {
   }
   drawMenuBackdrop(worldTime);
   if (gameState !== STATE.MENU) {
+    drawLevelBackdrop(worldTime);
     drawPlatforms();
     drawObstacles();
     drawPortal();
