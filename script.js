@@ -1226,6 +1226,12 @@ function drawTraps() {
   }
 }
 
+// Phase 20: Level 4 Castle Exit Reward Bonus
+function getLevelReward(idx) {
+  const rewards = [500, 750, 1000, 1500, 2500];
+  return rewards[idx] || 500;
+}
+
 function drawLevelBackdrop(t) {
   const theme = LEVELS[currentLevelIndex]?.theme;
   if (theme === "castle") return drawCastleBackdrop(t);
