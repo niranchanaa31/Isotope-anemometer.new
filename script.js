@@ -82,10 +82,7 @@ function updateFloatingTexts(dt) {
 // Phase 4: Basic spike obstacles & damage feedback
 let shakeTimer = 0;
 let hitFlashTimer = 0;
-let activeObstacles = [
-  { x: 300, y: GROUND_Y - 18, w: 36, h: 18, kind: "spikes" },
-  { x: 690, y: GROUND_Y - 18, w: 36, h: 18, kind: "spikes" },
-];
+let activeObstacles = [];
 
 function updateObstacles(dt) {
   if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
@@ -176,12 +173,7 @@ let totalIngredients = 0;
 let hearts = 3;
 const MAX_HEARTS = 3;
 
-// Level 1 portal & enemies
-level1.portal = { x: 878, y: GROUND_Y - 76, w: 50, h: 76 };
-level1.enemies = [
-  { x: 350, y: GROUND_Y - 26, w: 34, h: 26, vx: 70, minX: 240, maxX: 500, alive: true, kind: "slime" },
-  { x: 640, y: GROUND_Y - 26, w: 34, h: 26, vx: -85, minX: 560, maxX: 790, alive: true, kind: "slime" },
-];
+// Level 1 portal & enemies initialized inside level1 below
 let activeEnemies = [];
 let activePortal = null;
 
@@ -367,6 +359,11 @@ const level1 = {
     { x: 810, y: 305, collected: false, kind: "herb" },
     { x: 500, y: GROUND_Y - 38, collected: false, kind: "herb" },
   ],
+  enemies: [
+    { x: 350, y: GROUND_Y - 26, w: 34, h: 26, vx: 70, minX: 240, maxX: 500, alive: true, kind: "slime" },
+    { x: 640, y: GROUND_Y - 26, w: 34, h: 26, vx: -85, minX: 560, maxX: 790, alive: true, kind: "slime" },
+  ],
+  portal: { x: 878, y: GROUND_Y - 76, w: 50, h: 76 },
 };
 
 let activePlatforms = level1.platforms;
@@ -1050,6 +1047,10 @@ function loadLevel(idx, keepScore = false) {
   activeCollectibles = lvl.collectibles;
   activeEnemies = (lvl.enemies || []).map((e) => ({ ...e, alive: true }));
   activePortal = lvl.portal;
+  activeObstacles = [
+    { x: 300, y: GROUND_Y - 18, w: 36, h: 18, kind: "spikes" },
+    { x: 690, y: GROUND_Y - 18, w: 36, h: 18, kind: "spikes" },
+  ];
   totalIngredients = activeCollectibles.length;
   particles = [];
   floatingTexts = [];
